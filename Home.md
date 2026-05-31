@@ -4,6 +4,8 @@ Welcome to the `retch` wiki! `retch` is a fast, feature-rich system information 
 
 ## Documentation & Pages
 - **[Continuous Performance Benchmarks](https://l1a.github.io/retch/dev/bench/)** — Historical performance tracking dashboard.
+- **[Configuration & Theming](Configuration-and-Theming)** — Customizing `retch` output fields, themes, and custom color overrides.
+- **[Workspace Architecture](Workspace-Architecture)** — Explaining the modular multi-crate workspace layout.
 - **[Development Setup](Development-Setup)** — Setting up the development environment, prerequisites, and checking changes.
 
 ## Project Overview
