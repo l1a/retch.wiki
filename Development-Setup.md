@@ -14,18 +14,39 @@ To build and contribute to `retch`, ensure you have the following prerequisites 
    git clone https://github.com/l1a/retch.git
    cd retch
    ```
-2. **Build the Project:**
+2. **Run one-time repo setup** (installs git hooks):
+   ```bash
+   just setup
+   ```
+   This installs the `post-merge` hook that automatically uploads local benchmark results to the dashboard whenever you merge into `main`. Only needs to be run once per clone.
+3. **Build the Project:**
    ```bash
    cargo build --release
    ```
-3. **Run Code Quality Checks:**
-   Before committing or opening a pull request, always run:
-   ```bash
-   just check
-   ```
-   This executes code formatting checks and clippy warning lints.
+
+## Common Just Recipes
+
+| Recipe | Description |
+|---|---|
+| `just dev` | Full development cycle: setup → fmt → lint → test → build |
+| `just check` | Strict fmt + clippy checks (same as CI) |
+| `just fmt` | Auto-format code with `cargo fmt` |
+| `just lint` | Run clippy with `-D warnings` |
+| `just test` | Run all tests |
+| `just build` | Build release binary |
+| `just clean` | Remove build artifacts |
+| `just audit` | Run `cargo audit` for known security advisories |
+| `just man` | Regenerate `docs/retch.1` from `docs/retch.1.md` via pandoc |
+| `just install` | Build and install the binary + man page system-wide |
+| `just install-hooks` | Install git hooks (included in `just setup`) |
+
+Before committing or opening a pull request, always run:
+```bash
+just check
+```
 
 ## Running Benchmarks
+
 - Run Criterion micro-benchmarks:
   ```bash
   just bench
@@ -38,3 +59,8 @@ To build and contribute to `retch`, ensure you have the following prerequisites 
   ```bash
   just bench-compare
   ```
+- Upload local benchmark results to the gh-pages performance dashboard:
+  ```bash
+  just bench-upload
+  ```
+  This requires `hyperfine` and `gh` (GitHub CLI) to be authenticated. It is also run automatically after merging into `main` if you have run `just setup`. On Windows, run from Git Bash; native cmd/PowerShell are not supported for this recipe.
