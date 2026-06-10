@@ -49,7 +49,7 @@ members = [
 ### 1. `retch-cli` (Root Package)
 The main binary command-line interface. It handles terminal detection, configuration parsing, logo rendering, and output formatting. The system information fetching and hardware detection logic has been extracted into `retch-sysinfo`; `src/fetch.rs` and `src/gpu.rs` are thin re-export shims so all existing call sites continue to compile unchanged.
 
-### 2. `crates/sysinfo` (`retch-sysinfo` v0.1.8)
+### 2. `crates/sysinfo` (`retch-sysinfo` v0.1.9)
 The core system information library. All hardware detection and slow external queries live here, executed concurrently using `std::thread::scope`.
 
 - **`fetch.rs`**: Parallel fetching pipeline. Spawns scoped threads for slow queries (GPU, packages, IPs, active interface, motherboard, BIOS, displays, audio, WiFi, Bluetooth, UI theme/fonts, camera, gamepad) and collects results into `SystemInfo`. Exposes `CollectOptions` to decouple collection from the CLI argument parser, making the library usable without `clap`.
