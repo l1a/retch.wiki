@@ -8,6 +8,18 @@ To build and contribute to `retch`, ensure you have the following prerequisites 
 - **pandoc** (required for generating the manual pages via `just man`)
 - **hyperfine** (optional, required for local CLI execution speed benchmarking)
 
+## Nix / NixOS Setup
+
+If you use Nix, all prerequisites are provided automatically via the flake devShell:
+
+```bash
+git clone https://github.com/l1a/retch.git
+cd retch
+nix develop
+```
+
+This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `pandoc`, `hyperfine`, and `python3` available. Skip to [Common Just Recipes](#common-just-recipes) once inside.
+
 ## Local Setup
 1. **Clone the Repository:**
    ```bash
