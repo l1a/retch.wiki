@@ -53,7 +53,7 @@ Overrides the auto-detected distribution logo.
 An ordered list of details to retrieve and display. Leaving this empty or omitting it shows all.
 - **Value**: Array of strings. Available fields:
   - `os`, `kernel`, `host`, `arch`
-  - `cpu`, `cpu-freq`, `gpu`, `motherboard`, `bios`, `display`
+  - `cpu`, `cpu-freq`, `cpu-cache`, `cpu-usage`, `gpu`, `motherboard`, `bios`, `display`
   - `audio`, `memory`, `swap`, `uptime`, `procs`, `load`, `disk`, `temp`
   - `net`, `wifi`, `bluetooth`, `battery`
   - `shell`, `terminal`, `desktop`
