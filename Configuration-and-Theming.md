@@ -46,7 +46,7 @@ Forces text-only ASCII logo display.
 
 ### `logo`
 Overrides the auto-detected distribution logo.
-- **Value**: String (e.g., `"pop"`, `"fedora"`, `"ubuntu"`, `"macos"`, `"windows"`)
+- **Value**: String — supported values: `"arch"`, `"debian"`, `"fedora"`, `"nixos"`, `"ubuntu"`, `"pop"`, `"manjaro"`, `"endeavouros"`, `"opensuse"`, `"mx"`, `"linuxmint"`, `"kali"`, `"zorin"`, `"garuda"`, `"macos"`, `"windows"` (falls back to Tux for unknown values)
 - **Default**: Detected distro name
 
 ### `fields`
