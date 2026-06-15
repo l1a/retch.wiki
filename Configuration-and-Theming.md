@@ -65,7 +65,7 @@ An ordered list of details to retrieve and display. Leaving this empty or omitti
 ## Theming
 
 ### Built-in Themes
-- **auto**: Checks light/dark preference on Windows registry, macOS Aqua, or Linux dbus/GSettings.
+- **auto**: Detects light/dark preference from the system. On Linux, reads GTK 3 settings (`gtk-3.0/settings.ini`) for GNOME, or `kdeglobals` window background luminance for KDE/Plasma. Falls back to `neutral` when running over SSH/mosh or when no preference is detected. On macOS, reads the Aqua appearance preference. On Windows, reads the `AppsUseLightTheme` registry value.
 - **neutral**: Balanced clean output (cyan labels).
 - **dark** / **light**: Standard high-contrast modes.
 - **catppuccin-latte** / **frappe** / **macchiato** / **mocha**: Soft pastel color palettes.
