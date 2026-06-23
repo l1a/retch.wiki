@@ -51,6 +51,8 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `pan
 | `just man` | Regenerate `docs/retch.1` from `docs/retch.1.md` via pandoc |
 | `just install` | Build and install the binary + man page system-wide |
 | `just install-hooks` | Install git hooks (included in `just setup`) |
+| `just publish-check` | Verify packaging and dry-run publish for crates.io |
+| `just publish` | Publish both crates to crates.io (sysinfo first, then CLI) |
 
 Before committing or opening a pull request, always run:
 ```bash
