@@ -54,7 +54,7 @@ An ordered list of details to retrieve and display. Leaving this empty or omitti
 - **Value**: Array of strings. Available fields:
   - `os`, `kernel`, `host`, `arch`
   - `cpu`, `cpu-freq`, `cpu-cache`, `cpu-usage`, `gpu`, `motherboard`, `bios`, `display`
-  - `audio`, `memory`, `swap`, `uptime`, `procs`, `load`, `disk`, `temp`
+  - `audio`, `memory`, `phys-mem`, `swap`, `uptime`, `procs`, `load`, `disk`, `phys-disk`, `temp`
   - `net`, `wifi`, `bluetooth`, `battery`
   - `shell`, `terminal`, `desktop`
   - `theme`, `icons`, `cursor`, `font`

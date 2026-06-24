@@ -33,7 +33,9 @@
             ├── bluetooth.rs    # Bluetooth controller state and connected devices
             ├── battery.rs      # Cross-platform battery implementation
             ├── camera.rs       # Camera and webcam detection
+            ├── disk.rs         # Physical disk model, size, and type detection
             ├── gamepad.rs      # Gamepad and joystick controller detection
+            ├── memory.rs       # Physical RAM slot detection (type, speed, capacity)
             ├── packages.rs     # Installed package count detection
             ├── motherboard.rs  # Motherboard / system model detection
             ├── bios.rs         # BIOS / firmware version detection
@@ -59,7 +61,7 @@ members = [
 ### 1. `retch-cli` (Root Package)
 The main binary command-line interface. It handles terminal detection, configuration parsing, logo rendering, and output formatting. All system information fetching and hardware detection logic lives in `retch-sysinfo`.
 
-### 2. `crates/sysinfo` (`retch-sysinfo` v0.1.18)
+### 2. `crates/sysinfo` (`retch-sysinfo` v0.1.23)
 The core system information library. All hardware detection and slow external queries live here, executed concurrently using `std::thread::scope`. Each subsystem is isolated in its own module.
 
 - **`fetch.rs`**: Parallel fetching pipeline. Spawns scoped threads for all slow queries and collects results into `SystemInfo`. Exposes `CollectOptions` to decouple collection from the CLI argument parser, making the library usable without `clap`.
@@ -70,7 +72,9 @@ The core system information library. All hardware detection and slow external qu
 - **`bluetooth.rs`**: Bluetooth controller state and connected device detection. On Linux, reads `/sys/class/bluetooth` sysfs entries, resolves adapter hardware via USB (`/usr/share/hwdata/usb.ids`) and PCI ID databases, and queries connected devices via `bluetoothctl`. On macOS, reads power state and chipset from `IOBluetoothHCIController` via IOKit FFI. On Windows, probes via PowerShell `Get-Service`/`Get-PnpDevice`.
 - **`battery.rs`**: Cross-platform battery statistics — reads `/sys/class/power_supply/` on Linux, reads the `AppleSmartBattery` IOKit service via native FFI on macOS, and queries WMI/Win32 API on Windows.
 - **`camera.rs`**: Camera and webcam detection. Reads `/sys/class/video4linux` on Linux, enumerates USB UVC devices (`bInterfaceClass = 0x0E`) via IOKit FFI on macOS, and queries PnP devices on Windows. Filters out IR/depth cameras.
+- **`disk.rs`**: Physical disk detection. On Linux, enumerates `/sys/class/block/`, skipping partitions and virtual devices, reading model from `device/model`, size from `size` (512-byte sectors), and type from `queue/rotational` (0=SSD/NVMe, 1=HDD). On macOS, spawns `diskutil list -plist` and `diskutil info -plist <disk>` per drive, parsing `BusProtocol`, `SolidState`, and `TotalSize`.
 - **`gamepad.rs`**: Gamepad and joystick controller detection. Reads `/sys/class/input/js*` on Linux, enumerates HID devices by usage page/usage (0x01/0x04-0x05) via IOKit FFI on macOS, and queries PnP HID devices on Windows.
+- **`memory.rs`**: Physical RAM slot detection. On Linux, spawns `dmidecode --type 17` and parses `Size:`, `Type:`, and `Speed:` fields per DIMM slot, returning `None` gracefully when root access is unavailable. On macOS, parses `system_profiler SPMemoryDataType`, handling both Apple Silicon unified memory and multi-slot Intel Macs. Groups identical slots with a count prefix (e.g. "2× 8 GB DDR5 4800 MT/s").
 - **`packages.rs`**: Installed package count. Supports Pacman, Dpkg, Gentoo portage, XBPS, and RPM (SQLite) on Linux; Homebrew and MacPorts on macOS; Scoop and Chocolatey on Windows.
 - **`motherboard.rs`**: Motherboard/system model detection. Uses `sysctl hw.model` FFI on macOS, reads `/sys/class/dmi/id/board_*` on Linux, and queries the Windows registry (`HARDWARE\DESCRIPTION\System\BIOS`).
 - **`bios.rs`**: BIOS/firmware version detection. Reads the `version` property from `IODeviceTree:/rom` via IOKit FFI on macOS, reads `/sys/class/dmi/id/bios_*` on Linux, and queries the Windows registry.
