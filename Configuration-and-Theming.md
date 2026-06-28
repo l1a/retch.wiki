@@ -49,16 +49,21 @@ Overrides the auto-detected distribution logo.
 - **Value**: String — supported values: `"arch"`, `"debian"`, `"fedora"`, `"nixos"`, `"ubuntu"`, `"pop"`, `"manjaro"`, `"endeavouros"`, `"opensuse"`, `"mx"`, `"linuxmint"`, `"kali"`, `"zorin"`, `"garuda"`, `"macos"`, `"windows"` (falls back to Tux for unknown values)
 - **Default**: Detected distro name
 
+### `weather_location`
+Location for the `weather` field lookup.
+- **Value**: String — city name (`"London"`), US ZIP code (`"10001"`), airport IATA code (`"SFO"`), or lat/lon (`"48.8566,2.3522"`). Can also be set via `--weather-location` on the CLI.
+- **Default**: Auto-detected from IP address via wttr.in
+
 ### `fields`
 An ordered list of details to retrieve and display. Leaving this empty or omitting it shows all.
 - **Value**: Array of strings. Available fields:
-  - `os`, `kernel`, `host`, `arch`
-  - `cpu`, `cpu-freq`, `cpu-cache`, `cpu-usage`, `gpu`, `motherboard`, `bios`, `display`
+  - `os`, `kernel`, `host`, `chassis`, `init`, `locale`, `arch`
+  - `cpu`, `cpu-freq`, `cpu-cache`, `cpu-usage`, `gpu`, `motherboard`, `bios`, `bootmgr`, `display`
   - `audio`, `memory`, `phys-mem` *(Linux: requires root/sudo)*, `swap`, `uptime`, `procs`, `load`, `disk`, `phys-disk`, `temp`
   - `net`, `wifi`, `bluetooth`, `battery`
-  - `shell`, `terminal`, `desktop`
+  - `shell`, `editor`, `terminal`, `terminal-font`, `desktop`
   - `theme`, `icons`, `cursor`, `font`
-  - `users`, `packages`
+  - `users`, `packages`, `weather` *(requires network; long mode only by default)*
 
 ---
 
