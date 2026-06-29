@@ -52,8 +52,13 @@ Overrides the auto-detected distribution logo.
 
 ### `weather_location`
 Location for the `weather` field lookup.
-- **Value**: String — city name (`"London"`), US ZIP code (`"10001"`), airport IATA code (`"SFO"`), or lat/lon (`"48.8566,2.3522"`). Can also be set via `--weather-location` on the CLI.
-- **Default**: Auto-detected from IP address via wttr.in
+- **Value**: String — city name (`"London"`), US ZIP code (`"10001"`), or lat/lon (`"48.8566,2.3522"`). Can also be set via `--weather-location` on the CLI.
+- **Default**: Auto-detected from IP address via ipinfo.io
+
+### `weather_unit`
+Temperature unit for the `weather` field.
+- **Value**: `"fahrenheit"` or `"celsius"`. Can also be set via `--weather-unit` on the CLI.
+- **Default**: `"fahrenheit"`
 
 ### `fields`
 An ordered list of details to retrieve and display. Leaving this empty or omitting it shows all.
