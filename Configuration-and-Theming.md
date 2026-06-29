@@ -38,6 +38,7 @@ Sets the active color scheme.
 Toggles the distribution logo display.
 - **Value**: Boolean (`true` or `false`)
 - **Default**: `true`
+- **Note**: The logo is automatically suppressed when stdout is not a terminal (e.g. when piped to a pager like `bat` or redirected to a file), regardless of this setting.
 
 ### `ascii_only`
 Forces text-only ASCII logo display.
@@ -61,7 +62,8 @@ An ordered list of details to retrieve and display. Leaving this empty or omitti
   - `cpu`, `cpu-freq`, `cpu-cache`, `cpu-usage`, `gpu`, `motherboard`, `bios`, `bootmgr`, `display`
   - `audio`, `memory`, `phys-mem` *(Linux: requires root/sudo)*, `swap`, `uptime`, `procs`, `load`, `disk`, `phys-disk`, `temp`
   - `net`, `wifi`, `bluetooth`, `battery`
-  - `shell`, `editor`, `terminal`, `terminal-font`, `desktop`
+  - `shell`, `editor`, `terminal`, `terminal-font`, `terminal-size`, `desktop`, `wm`
+  - `dns`
   - `theme`, `icons`, `cursor`, `font`
   - `users`, `packages`, `weather` *(requires network; long mode only by default)*
 
