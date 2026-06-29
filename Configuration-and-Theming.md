@@ -63,13 +63,13 @@ Temperature unit for the `weather` field.
 ### `fields`
 An ordered list of details to retrieve and display. Leaving this empty or omitting it shows all.
 - **Value**: Array of strings. Available fields:
-  - `os`, `kernel`, `host`, `chassis`, `init`, `locale`, `arch`
+  - `os`, `kernel`, `host`, `domain` *(DNS domain name; `--long` and above)*, `chassis`, `init`, `locale`, `arch`
   - `cpu`, `cpu-freq`, `cpu-cache`, `cpu-usage`, `gpu`, `motherboard`, `bios`, `bootmgr`, `display`
-  - `audio`, `memory`, `phys-mem` *(Linux: requires root/sudo)*, `swap`, `uptime`, `procs`, `load`, `disk`, `phys-disk`, `temp`
+  - `audio`, `camera`, `memory`, `phys-mem` *(Linux: requires root/sudo)*, `swap`, `uptime`, `procs`, `load`, `disk`, `phys-disk`, `temp`
   - `net`, `wifi`, `bluetooth`, `battery`
   - `shell`, `editor`, `terminal`, `terminal-font`, `terminal-size`, `desktop`, `wm`
-  - `dns`
-  - `theme`, `icons`, `cursor`, `font`
+  - `dns`, `domain-search` *(per-interface search domains via resolvectl; full mode only)*
+  - `theme`, `icons`, `cursor`, `font`, `gamepad` *(full mode only)*
   - `users`, `packages`, `weather` *(requires network; full mode only by default)*
 
 ---
