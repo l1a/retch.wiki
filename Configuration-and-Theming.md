@@ -70,7 +70,7 @@ An ordered list of details to retrieve and display. Leaving this empty or omitti
   - `shell`, `editor`, `terminal`, `terminal-font`, `terminal-size`, `desktop`, `wm`
   - `dns`
   - `theme`, `icons`, `cursor`, `font`
-  - `users`, `packages`, `weather` *(requires network; long mode only by default)*
+  - `users`, `packages`, `weather` *(requires network; full mode only by default)*
 
 ---
 
