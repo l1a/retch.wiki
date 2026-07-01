@@ -39,6 +39,7 @@ empty or omit it to show everything the current [output mode](How-It-Works) supp
 | `os`, `kernel`, `host`, `domain`, `chassis`, `init`, `locale`, `arch` | `domain` (DNS domain name) shown in `--long` and above |
 | `cpu`, `cpu-freq`, `cpu-cache`, `cpu-usage`, `gpu`, `motherboard`, `bios`, `bootmgr`, `display` | |
 | `audio`, `camera`, `memory`, `phys-mem`, `swap`, `uptime`, `procs`, `load`, `disk`, `phys-disk`, `temp` | `phys-mem` requires root on Linux (DMI memory tables); Windows uses `Win32_PhysicalMemory`/`Get-PhysicalDisk` via PowerShell |
+| `btrfs`, `zpool` | `--long` and above. `btrfs` (label + used/allocated space) is Linux only; `zpool` (pool allocation + health) is Linux/macOS, empty if `zpool` isn't installed |
 | `net`, `wifi`, `bluetooth`, `battery` | |
 | `shell`, `editor`, `terminal`, `terminal-font`, `terminal-size`, `desktop`, `wm` | |
 | `dns`, `domain-search` | `domain-search` (per-interface search domains via `resolvectl`) is full mode only |
