@@ -1,90 +1,90 @@
 # Configuration & Theming
 
-`retch` is highly configurable, allowing you to select which system fields are queried and how they are colored.
+`retch` is highly configurable — which fields are queried, how they're colored, and
+what CLI defaults apply are all driven by a single `config.toml`.
 
-## Configuration File
+## Config file
 
-The default configuration file is loaded from:
-- Linux/macOS: `~/.config/retch/config.toml` (or respects `$XDG_CONFIG_HOME/retch/config.toml`)
+`retch` reads its config file on startup:
+- Linux/macOS: `~/.config/retch/config.toml` (respects `$XDG_CONFIG_HOME`)
 - Windows: `%USERPROFILE%\.config\retch\config.toml`
 
-### Configuration Commands
+All keys are optional; CLI flags take precedence over config file values.
 
-- **Generate config template** (prints to stdout):
-  ```bash
-  retch --generate-config
-  ```
-- **Write config directly** to the default path:
-  ```bash
-  retch --write-config
-  ```
-- **Merge defaults** into an existing configuration file (adds comments for any missing keys):
-  ```bash
-  retch --merge-config
-  ```
+```bash
+retch --write-config       # write a fully-commented default config to the default path
+retch --generate-config    # print the same template to stdout instead
+retch --merge-config       # add any missing keys (as comments) to an existing config
+```
 
----
+### Top-level keys
 
-## Configuration Options
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `theme` | string | `"auto"` | Active color scheme. See [Theming](#theming) below for values. |
+| `show_logo` | boolean | `true` | Show the distro logo. Automatically suppressed when stdout isn't a terminal (e.g. piped or redirected), regardless of this setting. |
+| `ascii_only` | boolean | `false` | Force text-only ASCII logo, even when graphical protocols (Kitty/iTerm2/Sixel) are supported. |
+| `logo` | string | detected distro | Override the auto-detected logo. Supported: `arch`, `debian`, `fedora`, `nixos`, `ubuntu`, `pop`, `manjaro`, `endeavouros`, `opensuse`, `mx`, `linuxmint`, `kali`, `zorin`, `garuda`, `macos`, `windows` (falls back to Tux for unknown values). |
+| `weather_location` | string | auto-detected via IP | City name, US ZIP code, or `"lat,lon"`. Equivalent to `--weather-location`. |
+| `weather_unit` | string | `"fahrenheit"` | `"fahrenheit"` or `"celsius"`. Equivalent to `--weather-unit`. |
+| `fields` | array of strings | all fields | Ordered list of fields to display. See [Fields](#fields) below. |
 
-Below are the primary top-level settings in `config.toml`:
+### Fields
 
-### `theme`
-Sets the active color scheme.
-- **Value**: String (e.g. `"auto"`, `"neutral"`, `"dark"`, `"light"`, `"custom"`, `"catppuccin-mocha"`)
-- **Default**: `"auto"` (follows system dark/light preference)
+The `fields` key controls which details are queried and in what order. Leave it
+empty or omit it to show everything the current [output mode](How-It-Works) supports.
 
-### `show_logo`
-Toggles the distribution logo display.
-- **Value**: Boolean (`true` or `false`)
-- **Default**: `true`
-- **Note**: The logo is automatically suppressed when stdout is not a terminal (e.g. when piped to a pager like `bat` or redirected to a file), regardless of this setting.
+| Field | Notes |
+|---|---|
+| `os`, `kernel`, `host`, `domain`, `chassis`, `init`, `locale`, `arch` | `domain` (DNS domain name) shown in `--long` and above |
+| `cpu`, `cpu-freq`, `cpu-cache`, `cpu-usage`, `gpu`, `motherboard`, `bios`, `bootmgr`, `display` | |
+| `audio`, `camera`, `memory`, `phys-mem`, `swap`, `uptime`, `procs`, `load`, `disk`, `phys-disk`, `temp` | `phys-mem` requires root on Linux (DMI memory tables); Windows uses `Win32_PhysicalMemory`/`Get-PhysicalDisk` via PowerShell |
+| `net`, `wifi`, `bluetooth`, `battery` | |
+| `shell`, `editor`, `terminal`, `terminal-font`, `terminal-size`, `desktop`, `wm` | |
+| `dns`, `domain-search` | `domain-search` (per-interface search domains via `resolvectl`) is full mode only |
+| `theme`, `icons`, `cursor`, `font`, `gamepad` | full mode only except `font` |
+| `users`, `packages`, `weather` | `weather` requires network access; full mode only by default |
 
-### `ascii_only`
-Forces text-only ASCII logo display.
-- **Value**: Boolean (`true` or `false`)
-- **Default**: `false`
+### Example config
 
-### `logo`
-Overrides the auto-detected distribution logo.
-- **Value**: String — supported values: `"arch"`, `"debian"`, `"fedora"`, `"nixos"`, `"ubuntu"`, `"pop"`, `"manjaro"`, `"endeavouros"`, `"opensuse"`, `"mx"`, `"linuxmint"`, `"kali"`, `"zorin"`, `"garuda"`, `"macos"`, `"windows"` (falls back to Tux for unknown values)
-- **Default**: Detected distro name
+```toml
+theme = "catppuccin-mocha"
+show_logo = true
+ascii_only = false
+logo = "pop"
 
-### `weather_location`
-Location for the `weather` field lookup.
-- **Value**: String — city name (`"London"`), US ZIP code (`"10001"`), or lat/lon (`"48.8566,2.3522"`). Can also be set via `--weather-location` on the CLI.
-- **Default**: Auto-detected from IP address via ipinfo.io
+[custom_theme]
+label_color = "bright_cyan"
+value_color = "#cdd6f4"
+accent_color = "bright_green"
+title_color = "bright_yellow"
+separator_color = "bright_black"
 
-### `weather_unit`
-Temperature unit for the `weather` field.
-- **Value**: `"fahrenheit"` or `"celsius"`. Can also be set via `--weather-unit` on the CLI.
-- **Default**: `"fahrenheit"`
+# weather_location = "London"
+# weather_unit = "celsius"
 
-### `fields`
-An ordered list of details to retrieve and display. Leaving this empty or omitting it shows all.
-- **Value**: Array of strings. Available fields:
-  - `os`, `kernel`, `host`, `domain` *(DNS domain name; `--long` and above)*, `chassis`, `init`, `locale`, `arch`
-  - `cpu`, `cpu-freq`, `cpu-cache`, `cpu-usage`, `gpu`, `motherboard`, `bios`, `bootmgr`, `display`
-  - `audio`, `camera`, `memory`, `phys-mem` *(Linux: requires root/sudo)*, `swap`, `uptime`, `procs`, `load`, `disk`, `phys-disk`, `temp`
-  - `net`, `wifi`, `bluetooth`, `battery`
-  - `shell`, `editor`, `terminal`, `terminal-font`, `terminal-size`, `desktop`, `wm`
-  - `dns`, `domain-search` *(per-interface search domains via resolvectl; full mode only)*
-  - `theme`, `icons`, `cursor`, `font`, `gamepad` *(full mode only)*
-  - `users`, `packages`, `weather` *(requires network; full mode only by default)*
+fields = [
+    "os", "kernel", "host", "cpu", "gpu", "memory", "disk", "net",
+]
+```
 
 ---
 
 ## Theming
 
-### Built-in Themes
-- **auto**: Detects light/dark preference from the system. On Linux, reads GTK 3 settings (`gtk-3.0/settings.ini`) for GNOME, or `kdeglobals` window background luminance for KDE/Plasma. Falls back to `neutral` when running over SSH/mosh or when no preference is detected. On macOS, reads the Aqua appearance preference. On Windows, reads the `AppsUseLightTheme` registry value.
-- **neutral**: Balanced clean output (cyan labels).
-- **dark** / **light**: Standard high-contrast modes.
-- **catppuccin-latte** / **frappe** / **macchiato** / **mocha**: Soft pastel color palettes.
-- **solarized-dark** / **solarized-light**: Popular low-contrast solarized color schemes.
+### Built-in themes
 
-### Custom Themes
-You can customize colors by setting `theme = "custom"` and defining the `[custom_theme]` block:
+| Theme | Description |
+|---|---|
+| `auto` (default) | Follows system dark/light preference. Linux: GTK 3 `settings.ini` for GNOME, or `kdeglobals` background luminance for KDE/Plasma; falls back to `neutral` over SSH/mosh or when no preference is detected. macOS: Aqua appearance preference. Windows: `AppsUseLightTheme` registry value. |
+| `neutral` | Balanced clean output (cyan labels). |
+| `dark` / `light` | Standard high-contrast modes. |
+| `catppuccin-latte` / `-frappe` / `-macchiato` / `-mocha` | Soft pastel palettes. |
+| `solarized-dark` / `solarized-light` | Popular low-contrast Solarized schemes. |
+
+### Custom themes
+
+Set `theme = "custom"` and define `[custom_theme]`:
 
 ```toml
 [custom_theme]
@@ -95,4 +95,5 @@ title_color = "bright_yellow"
 separator_color = "bright_black"
 ```
 
-Color values can be standard terminal color names (e.g., `red`, `bright_cyan`) or hex triplet codes (`#RRGGBB`).
+Color values accept standard terminal color names (`red`, `bright_cyan`, ...) or hex
+triplets (`#RRGGBB`).
