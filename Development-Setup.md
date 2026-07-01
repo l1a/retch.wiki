@@ -5,7 +5,7 @@ To build and contribute to `retch`, ensure you have the following prerequisites 
 ## Prerequisites
 - **Rust** (latest stable toolchain)
 - **just** (command runner for checking format, running tests, and compiling documentation)
-- **pandoc** (required for generating the manual pages via `just man`)
+- **mandown** (required for generating the manual page via `just man` — `cargo install mandown`)
 - **hyperfine** (optional, required for local CLI execution speed benchmarking)
 
 ## Nix / NixOS Setup
@@ -18,7 +18,7 @@ cd retch
 nix develop
 ```
 
-This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `pandoc`, `hyperfine`, and `python3` available. Skip to [Common Just Recipes](#common-just-recipes) once inside.
+This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `mandown`, `hyperfine`, and `python3` available. Skip to [Common Just Recipes](#common-just-recipes) once inside.
 
 ## Local Setup
 1. **Clone the Repository:**
@@ -48,16 +48,40 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `pan
 | `just build` | Build release binary |
 | `just clean` | Remove build artifacts |
 | `just audit` | Run `cargo audit` for known security advisories |
-| `just man` | Regenerate `docs/retch.1` from `docs/retch.1.md` via pandoc |
+| `just man` | Regenerate `docs/retch.1` from `docs/retch.1.md` via mandown |
 | `just install` | Build and install the binary + man page system-wide |
 | `just install-hooks` | Install git hooks (included in `just setup`) |
 | `just publish-check` | Verify packaging and dry-run publish for crates.io |
 | `just publish` | Publish both crates to crates.io (sysinfo first, then CLI) |
+| `just pr` | Automated Pre-PR gate — see below |
+| `just merge-pr` | Squash-merge, switch to `main`, reset `WIP.md` — see below |
 
-Before committing or opening a pull request, always run:
+## Opening a Pull Request
+
+Before opening a PR — and before each subsequent push to an open PR — run the
+automated Pre-PR gate:
+
 ```bash
-just check
+just pr
 ```
+
+This checks you're on a feature branch (not `main`), that `Cargo.toml`'s version has
+been bumped past the last tag, that `NOTES.md`'s "Current State" header matches,
+regenerates and diffs the man page, verifies `Cargo.lock` is committed, runs
+`just check` and `cargo test`, then prints a manual checklist (README, NOTES.md
+release log, wiki, tldr page) that you confirm before it reports the gate passed. See
+[AGENTS.md](https://github.com/l1a/retch/blob/main/AGENTS.md) in the main repo for the
+full checklist this automates.
+
+After a PR is merged, run:
+
+```bash
+just merge-pr
+```
+
+This squash-merges via `gh`, switches to `main`, pulls (which also fires the
+`post-merge` benchmark-upload hook — see [Running Benchmarks](#running-benchmarks)
+below), deletes the local feature branch, and resets `WIP.md` for the next session.
 
 ## Running Benchmarks
 
