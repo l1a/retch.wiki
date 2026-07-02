@@ -38,7 +38,7 @@ empty or omit it to show everything the current [output mode](How-It-Works) supp
 |---|---|
 | `os`, `kernel`, `host`, `domain`, `chassis`, `init`, `locale`, `arch` | `domain` (DNS domain name) shown in `--long` and above |
 | `cpu`, `cpu-freq`, `cpu-cache`, `cpu-usage`, `gpu`, `motherboard`, `bios`, `bootmgr`, `display` | |
-| `audio`, `camera`, `memory`, `phys-mem`, `swap`, `uptime`, `procs`, `load`, `disk`, `phys-disk`, `temp` | `phys-mem` requires root on Linux (DMI memory tables); Windows uses `Win32_PhysicalMemory`/`Get-PhysicalDisk` via PowerShell |
+| `audio`, `camera`, `memory`, `phys-mem`, `swap`, `uptime`, `procs`, `load`, `disk`, `phys-disk`, `temp` | `phys-mem` requires root on Linux (DMI memory tables); Windows uses `Win32_PhysicalMemory`/`Get-PhysicalDisk` via PowerShell. On Linux, `phys-mem` shows the module's actual running speed alongside its rated speed when they differ, e.g. `4800 MT/s (rated 6000 MT/s)` — common when XMP/EXPO isn't enabled. The `memory` field displays as `Memory Usage:` (renamed from `Memory:` for clarity against `Phys Mem:`); the `memory` field key is unchanged. |
 | `btrfs`, `zpool` | `--long` and above. `btrfs` (label + used/allocated space) is Linux only; `zpool` (pool allocation + health) is Linux/macOS, empty if `zpool` isn't installed |
 | `net`, `wifi`, `bluetooth`, `battery` | |
 | `shell`, `editor`, `terminal`, `terminal-font`, `terminal-size`, `desktop`, `wm` | |

@@ -54,18 +54,24 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just publish-check` | Verify packaging and dry-run publish for crates.io |
 | `just publish` | Publish both crates to crates.io (sysinfo first, then CLI) |
 | `just pr` | Automated Pre-PR gate — see below |
+| `just open-pr` | Runs `just pr`, then `gh pr create` if it passes — the only sanctioned way to open a PR |
 | `just merge-pr` | Squash-merge, switch to `main`, reset `WIP.md` — see below |
 
 ## Opening a Pull Request
 
-Before opening a PR — and before each subsequent push to an open PR — run the
-automated Pre-PR gate:
+Never call `gh pr create` directly. Always use:
 
 ```bash
-just pr
+just open-pr
 ```
 
-This checks you're on a feature branch (not `main`), that `Cargo.toml`'s version has
+(any args are forwarded to `gh pr create`). This runs the automated Pre-PR gate
+(`just pr`) first and only calls `gh pr create` if it passes. `gh` has no hook
+mechanism of its own, so this Justfile recipe is the one enforcement point that works
+regardless of which tool — human shell, Claude Code, or any other agent — is driving.
+
+`just pr` (run on its own before each subsequent push to an open PR, not just once)
+checks you're on a feature branch (not `main`), that `Cargo.toml`'s version has
 been bumped past the last tag, that `NOTES.md`'s "Current State" header matches,
 regenerates and diffs the man page, verifies `Cargo.lock` is committed, runs
 `just check` and `cargo test`, then prints a manual checklist (README, NOTES.md
