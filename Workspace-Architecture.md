@@ -16,6 +16,7 @@
 │   ├── cli.rs            # Clap arguments and flags
 │   ├── config.rs         # TOML parsing & merge logic
 │   ├── display.rs        # Output formatting and rendering
+│   ├── fields.rs         # Field registry: single source of truth for fields + output strata
 │   ├── logo.rs           # Logo rendering (Kitty/iTerm2/Sixel/Chafa/ASCII)
 │   ├── theme.rs          # Theme definitions and color resolution
 │   └── main.rs           # Entry point and config creation
@@ -61,6 +62,8 @@ members = [
 
 ### 1. `retch-cli` (Root Package)
 The main binary command-line interface. It handles terminal detection, configuration parsing, logo rendering, and output formatting. All system information fetching and hardware detection logic lives in `retch-sysinfo`.
+
+The set of displayable fields — and which output mode (`--short`, standard, `--long`, `--full`) each one appears in — is defined once in `src/fields.rs` as a `FIELDS` table keyed by canonical field name and least-verbose `Mode`. The collection allow-list (`main.rs`), the display allow-list (`display.rs`), and the commented `fields = [...]` block in the generated config (`main.rs` / `config.rs`) all derive from it via `fields::fields_for(mode)` and `fields::config_fields_block()`, so they can no longer drift apart. A guardrail test additionally asserts every field is documented in `README.md` and the man page.
 
 ### 2. `crates/sysinfo` (`retch-sysinfo` v0.1.31)
 The core system information library. All hardware detection and slow external queries live here, executed concurrently using `std::thread::scope`. Each subsystem is isolated in its own module.
