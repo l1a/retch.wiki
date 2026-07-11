@@ -71,16 +71,29 @@ reproducible rather than runner-dependent.
 
 ### Results
 
-Median wall-clock time; lower is better. "Speedup" is fastfetch ÷ retch for the same
-mode. Add one block per physical machine, filling in medians from `just bench-compare`.
+Median wall-clock time (lower is better); the **Faster** column names the quicker tool and
+by how much. One block per physical machine.
 
-#### _&lt;machine&gt;_ — _&lt;CPU&gt;_, _&lt;OS / distro&gt;_ _&lt;arch&gt;_
+#### AMD Ryzen AI MAX+ 395 — Windows 11 Pro (build 26200), x86_64
 
-| Mode | retch | fastfetch | Speedup |
-|------|-------|-----------|---------|
-| short (`--short` vs `-c none`) | _TBD_ | _TBD_ | _TBD_ |
-| standard (default vs default)  | _TBD_ | _TBD_ | _TBD_ |
-| long (`--long` vs `-c all`)    | _TBD_ | _TBD_ | _TBD_ |
+Measured July 2026 · hyperfine 1.20.0, 10 runs (5 for `-c all`) after 3 warmup runs ·
+fastfetch 2.65.2 · retch v0.3.43.
+
+| Mode | retch | fastfetch | Faster |
+|------|-------|-----------|--------|
+| short (`--short` vs `-c none`) | 1149 ms | 56 ms | fastfetch, 20.6× |
+| standard (default vs default)  | 1937 ms | 1327 ms | fastfetch, 1.5× |
+| long (`--long` vs `-c all`)    | 3514 ms | 1321 ms | fastfetch, 2.7× |
+
+> ⚠️ **Windows performance is a known issue under active investigation.** On this machine
+> retch is slower than fastfetch in every mode, and `--short` (~1.15 s) is far above its
+> <100 ms design target (`NOTES.md` §4). The overhead is a steady ~1 s fixed cost present
+> even in `--short`, consistent with per-probe PowerShell process spawns in the Windows
+> disk/memory collectors. This does **not** reflect retch's Linux performance — on Linux
+> retch targets and beats fastfetch (see the CI dashboard linked above). A Windows
+> profiling/fix pass is tracked in `NOTES.md`.
+
+_(More real-hardware machine blocks — e.g. a Linux box where retch wins — to be added here.)_
 
 ## neofetch
 
