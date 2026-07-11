@@ -76,18 +76,32 @@ by how much. One block per physical machine.
 
 #### AMD Ryzen AI MAX+ 395 — Windows 11 Pro (build 26200), x86_64
 
-Measured July 2026 · hyperfine 1.20.0, 10 runs (5 for `-c all`) after 3 warmup runs ·
-fastfetch 2.65.2 · retch v0.3.44.
+Measured July 2026 · hyperfine 1.20.0, 8 runs after 2 warmup runs (default `cmd.exe`
+shell) · fastfetch 2.65.2 · retch v0.3.46.
 
 | Mode | retch | fastfetch | Faster |
 |------|-------|-----------|--------|
-| short (`--short` vs `-c none`) | 156 ms | 65 ms | fastfetch, 2.4× |
-| standard (default vs default)  | 1993 ms | 1330 ms | fastfetch, 1.5× |
-| long (`--long` vs `-c all`)    | 3392 ms | 1337 ms | fastfetch, 2.5× |
+| short (`--short` vs `-c none`) | 170 ms | 75 ms | fastfetch, 2.3× |
+| standard (default vs default)  | 1757 ms | 1336 ms | fastfetch, 1.3× |
+| long (`--long` vs `-c all`)    | 3462 ms | 1348 ms | fastfetch, 2.6× |
 
 On Windows retch is currently slower than fastfetch across the board; these figures do not
 reflect its Linux performance, where it targets and beats fastfetch (see the CI dashboard
 linked above).
+
+**Why retch is slower on Windows (and what's improving):** retch's remaining Windows gap is
+process-spawn overhead — several probes each shell out to PowerShell (~0.5–1.8 s of
+interpreter startup apiece), while fastfetch uses native Win32 APIs and spawns nothing.
+These probes run concurrently, so each mode's wall-clock is set by its slowest spawn. The
+migration to native Win32 FFI is under way, one probe per release:
+
+- **v0.3.44** replaced the `net` default-route lookup (was ~977 ms), cutting `--short`
+  from ~1149 ms to ~163 ms.
+- **v0.3.46** replaced `phys-disk` (`Get-PhysicalDisk`, ~1684 ms) with native storage
+  IOCTLs (~210 ms). `phys-disk` was the pole in **standard** mode, so standard dropped
+  from ~1993 ms to ~1757 ms. **long** is roughly unchanged because its critical path is
+  `bluetooth` (~1765 ms, `--long`-only), which hasn't been migrated yet — the next
+  targets are `camera`, `dns`, `phys-mem`, `battery`, and finally `bluetooth`.
 
 _(More real-hardware machine blocks — e.g. a Linux box where retch wins — to be added here.)_
 
