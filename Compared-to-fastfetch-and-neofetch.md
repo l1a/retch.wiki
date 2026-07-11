@@ -77,21 +77,17 @@ by how much. One block per physical machine.
 #### AMD Ryzen AI MAX+ 395 — Windows 11 Pro (build 26200), x86_64
 
 Measured July 2026 · hyperfine 1.20.0, 10 runs (5 for `-c all`) after 3 warmup runs ·
-fastfetch 2.65.2 · retch v0.3.43.
+fastfetch 2.65.2 · retch v0.3.44.
 
 | Mode | retch | fastfetch | Faster |
 |------|-------|-----------|--------|
-| short (`--short` vs `-c none`) | 1149 ms | 56 ms | fastfetch, 20.6× |
-| standard (default vs default)  | 1937 ms | 1327 ms | fastfetch, 1.5× |
-| long (`--long` vs `-c all`)    | 3514 ms | 1321 ms | fastfetch, 2.7× |
+| short (`--short` vs `-c none`) | 156 ms | 65 ms | fastfetch, 2.4× |
+| standard (default vs default)  | 1993 ms | 1330 ms | fastfetch, 1.5× |
+| long (`--long` vs `-c all`)    | 3392 ms | 1337 ms | fastfetch, 2.5× |
 
-> ⚠️ **Windows performance is a known issue under active investigation.** On this machine
-> retch is slower than fastfetch in every mode, and `--short` (~1.15 s) is far above its
-> <100 ms design target (`NOTES.md` §4). The overhead is a steady ~1 s fixed cost present
-> even in `--short`, consistent with per-probe PowerShell process spawns in the Windows
-> disk/memory collectors. This does **not** reflect retch's Linux performance — on Linux
-> retch targets and beats fastfetch (see the CI dashboard linked above). A Windows
-> profiling/fix pass is tracked in `NOTES.md`.
+On Windows retch is currently slower than fastfetch across the board; these figures do not
+reflect its Linux performance, where it targets and beats fastfetch (see the CI dashboard
+linked above).
 
 _(More real-hardware machine blocks — e.g. a Linux box where retch wins — to be added here.)_
 
