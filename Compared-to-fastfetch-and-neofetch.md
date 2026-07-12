@@ -77,7 +77,8 @@ by how much. One block per physical machine.
 #### AMD Ryzen AI MAX+ 395 — Windows 11 Pro (build 26200), x86_64
 
 Measured July 2026 · hyperfine 1.20.0, 6–8 runs after 2 warmup runs (default `cmd.exe`
-shell) · fastfetch 2.65.2 · retch v0.3.50.
+shell) · fastfetch 2.65.2 · retch v0.3.50 — **still current as of v0.3.52**; v0.3.51 (tests)
+and v0.3.52 (a benchmark-upload tooling fix) made no runtime change, so these figures stand.
 
 | Mode | retch | fastfetch | Faster |
 |------|-------|-----------|--------|
