@@ -76,32 +76,36 @@ by how much. One block per physical machine.
 
 #### AMD Ryzen AI MAX+ 395 — Windows 11 Pro (build 26200), x86_64
 
-Measured July 2026 · hyperfine 1.20.0, 8 runs after 2 warmup runs (default `cmd.exe`
-shell) · fastfetch 2.65.2 · retch v0.3.46.
+Measured July 2026 · hyperfine 1.20.0, 6–8 runs after 2 warmup runs (default `cmd.exe`
+shell) · fastfetch 2.65.2 · retch v0.3.50.
 
 | Mode | retch | fastfetch | Faster |
 |------|-------|-----------|--------|
-| short (`--short` vs `-c none`) | 170 ms | 75 ms | fastfetch, 2.3× |
-| standard (default vs default)  | 1757 ms | 1336 ms | fastfetch, 1.3× |
-| long (`--long` vs `-c all`)    | 3462 ms | 1348 ms | fastfetch, 2.6× |
+| short (`--short` vs `-c none`) | 164 ms | 74 ms | fastfetch, 2.2× |
+| standard (default vs default)  | 273 ms | 1348 ms | **retch, 4.9×** |
+| long (`--long` vs `-c all`)    | 1554 ms | 1340 ms | roughly tied |
 
-On Windows retch is currently slower than fastfetch across the board; these figures do not
-reflect its Linux performance, where it targets and beats fastfetch (see the CI dashboard
-linked above).
+In **standard** mode (the default `retch` invocation) retch is now nearly 5× faster than
+fastfetch on this machine, and `--long` is at parity; only `--short` remains behind (a fixed
+process-startup margin). This is a large turnaround — earlier releases were slower than
+fastfetch across the board.
 
-**Why retch is slower on Windows (and what's improving):** retch's remaining Windows gap is
-process-spawn overhead — several probes each shell out to PowerShell (~0.5–1.8 s of
-interpreter startup apiece), while fastfetch uses native Win32 APIs and spawns nothing.
-These probes run concurrently, so each mode's wall-clock is set by its slowest spawn. The
-migration to native Win32 FFI is under way, one probe per release:
+**What changed:** retch's Windows gap had been process-spawn overhead — several probes each
+shelled out to PowerShell (~0.5–1.8 s of interpreter startup apiece), while fastfetch uses
+native Win32 APIs and spawns nothing. Since probes run concurrently, each mode's wall-clock
+was set by its slowest spawn. Those probes were migrated to native Win32 FFI, one per release:
 
-- **v0.3.44** replaced the `net` default-route lookup (was ~977 ms), cutting `--short`
-  from ~1149 ms to ~163 ms.
-- **v0.3.46** replaced `phys-disk` (`Get-PhysicalDisk`, ~1684 ms) with native storage
-  IOCTLs (~210 ms). `phys-disk` was the pole in **standard** mode, so standard dropped
-  from ~1993 ms to ~1757 ms. **long** is roughly unchanged because its critical path is
-  `bluetooth` (~1765 ms, `--long`-only), which hasn't been migrated yet — the next
-  targets are `camera`, `dns`, `phys-mem`, `battery`, and finally `bluetooth`.
+- **v0.3.44** — `net` default-route lookup (~977 ms → native), cutting `--short` ~1149 → ~163 ms.
+- **v0.3.46** — `phys-disk` (`Get-PhysicalDisk`, ~1684 ms) → storage IOCTLs (~210 ms).
+- **v0.3.47** — `phys-mem` (`Win32_PhysicalMemory` ×2, ~600 ms) → `GetSystemFirmwareTable` SMBIOS (~152 ms).
+- **v0.3.48** — `bluetooth` (~1765 ms) → `bthprops` + SetupAPI (~150 ms).
+- **v0.3.49** — `cpu-usage` dropped a serial 200 ms sleep via `GetSystemTimes` window-diffing.
+- **v0.3.50** — `camera` (`Get-PnpDevice`, ~1359 ms) → SetupAPI (~155 ms). This was the last
+  standard-mode PowerShell pole, so standard mode fell ~1558 → ~273 ms.
+
+Cumulative over the series: short 1149 → 164 ms, **standard 1993 → 273 ms**, long 3462 →
+1554 ms. Remaining PowerShell spawns are `--full`-only (`gamepad`) or `--long` (`dns`,
+`battery`) — future migration candidates.
 
 _(More real-hardware machine blocks — e.g. a Linux box where retch wins — to be added here.)_
 
