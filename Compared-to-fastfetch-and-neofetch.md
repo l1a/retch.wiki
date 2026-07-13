@@ -47,6 +47,17 @@ That said, fastfetch has broader hardware/desktop coverage today. As of this wri
 If you rely on any of the fields above, fastfetch is the better fit until `retch`
 closes the gap — these are tracked in `NOTES.md` §6 in the main repo.
 
+### Cross-platform parity
+
+Separately from the fastfetch gap above, some existing `retch` fields were historically
+implemented only on Linux/macOS and returned nothing on Windows. These are being closed as
+a distinct "Windows parity" series (native Win32 FFI, no PowerShell spawns). As of v0.6.0,
+Windows gained:
+
+- **`domain`** — primary DNS suffix via `GetComputerNameExW` (a workgroup host with no DNS
+  domain shows nothing, matching the Linux/macOS `/etc/resolv.conf` behaviour).
+- **`terminal-size`** — console viewport size via `GetConsoleScreenBufferInfo`.
+
 ## Real-hardware benchmarks
 
 The [Continuous Performance Benchmarks dashboard](https://l1a.github.io/retch/dev/bench/)
