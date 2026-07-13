@@ -108,7 +108,29 @@ Cumulative over the series: short 1149 → 164 ms, **standard 1993 → 273 ms**,
 1554 ms. Remaining PowerShell spawns are `--full`-only (`gamepad`) or `--long` (`dns`,
 `battery`) — future migration candidates.
 
-_(More real-hardware machine blocks — e.g. a Linux box where retch wins — to be added here.)_
+#### 13th Gen Intel Core i7-1360P — Fedora Linux 44 (Workstation Edition), x86_64
+
+Measured July 2026 · hyperfine, 10 runs after 3 warmup runs · fastfetch 2.65.2 · retch
+v0.4.3 · no FUSE vaults mounted · `just bench-compare`.
+
+| Mode | retch | fastfetch | Faster |
+|------|-------|-----------|--------|
+| short (`--short` vs `-c none`) | 9.5 ms | 16.7 ms | **retch, 1.8×** |
+| standard (default vs default)  | 346 ms | 1095 ms | **retch, 3.2×** |
+| long (`--long` vs `-c all`)    | 469 ms | 1097 ms | **retch, 2.3×** |
+
+On Linux — retch's primary target — the concurrent, scoped-thread Rust pipeline is faster
+than fastfetch in **every mode**, including `--short`. This is the mirror image of the
+Windows machine above, where a fixed process-startup margin still leaves `--short` behind;
+here retch leads from the smallest invocation on up. Both figures are each tool's own
+default invocation (like-for-like per the methodology above): fastfetch's default and
+`-c all` runs both land near ~1.1 s on this machine — a stable, reproducible cost (σ ≈
+10 ms), driven substantially by the package-manager enumeration its default config performs
+on Fedora — while retch keeps standard mode around ~350 ms and full `--long` diagnostics
+under ~500 ms.
+
+_(More real-hardware machine blocks welcome — one `####` block per physical machine, with
+CPU/OS context and `just bench-compare` figures.)_
 
 ## neofetch
 
