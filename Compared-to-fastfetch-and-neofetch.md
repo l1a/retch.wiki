@@ -19,11 +19,11 @@ That said, fastfetch has broader hardware/desktop coverage today. As of this wri
 `retch` is missing:
 
 ### Hardware
-- **Brightness**: Monitor brightness level
 - **Keyboard**: Connected keyboards
 - **Mouse**: Connected mice
-- **PowerAdapter**: Charger name and wattage
 - **TPM**: Trusted Platform Module device info
+
+(Brightness and PowerAdapter were added in v0.5.0 — Linux `brightness` and `power-adapter` fields.)
 
 ### GPU / Graphics
 - **OpenCL / OpenGL / Vulkan**: Highest supported API versions
@@ -36,9 +36,10 @@ That said, fastfetch has broader hardware/desktop coverage today. As of this wri
 
 ### Desktop Environment & UI
 - **WMTheme**: Window manager theme
-- **LM**: Login manager (GDM, SDDM, etc.)
 - **Wallpaper**: Current wallpaper file path
 - **TerminalTheme**: Terminal foreground/background colors
+
+(LM / login manager was added in v0.5.0 — Linux `login-manager` field.)
 
 ### Media
 - **Media / Player**: Currently playing song and active music player
