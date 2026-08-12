@@ -85,8 +85,7 @@ checkout — reusing them would pair a tag's binary with the worktree's man page
 `scripts/install_completions.py` writes six shells' completions to XDG locations, with two
 exceptions that are measured rather than assumed:
 
-- **nushell on Windows reads only `%APPDATA%
-ushellutoload`** — one entry — and never
+- **nushell on Windows reads only `%APPDATA%\nushell\autoload`** -- one entry -- and never
   `~/.config/nushell/autoload`, whatever `XDG_CONFIG_HOME` says. Until v0.6.20 the helper wrote to
   the XDG path, printed the path it had written, and delivered nothing.
 - **PowerShell on Windows** loads `$PROFILE`, which lives under `Documents\PowerShell` and can be
@@ -107,7 +106,7 @@ recipes between `# >>> COMMON (template v2)` and `# <<< COMMON`, with project fa
 `MAN_PAGES`) in a `PROJECT` header above.
 
 Python rather than shell recipes is *this* repo's contribution to the standard (v0.6.16): it needs
-no `sh`, no `cygpath`, no coreutils and nothing from Git's `usrin` on Windows.
+no `sh`, no `cygpath`, no coreutils and nothing from Git's `usr\bin` on Windows.
 
 **`just standard-check` runs the helpers' own `--self-test`, and `just check` depends on it.** It is
 not a text diff — three separate repositories cannot diff each other's files, and a diff would pass
