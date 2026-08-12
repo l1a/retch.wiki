@@ -44,7 +44,7 @@ empty or omit it to show everything the current [output mode](How-It-Works) supp
 | `shell`, `editor`, `terminal`, `terminal-font`, `terminal-size`, `desktop`, `wm` | |
 | `dns`, `domain-search` | `domain-search` (per-interface search domains via `resolvectl`) is full mode only |
 | `theme`, `icons`, `cursor`, `font`, `gamepad` | full mode only except `font` |
-| `users`, `packages`, `weather` | `weather` requires network access; full mode only by default |
+| `users`, `packages`, `weather` | `weather` requires network access; full mode only by default. `packages` reads the RPM SQLite database read-only (`immutable=1`) on Fedora/RHEL, so it no longer needs root as of v0.6.18 |
 
 ### Example config
 

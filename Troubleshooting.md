@@ -12,6 +12,27 @@ Without root, the field is silently omitted rather than erroring — this is exp
 not a bug. On Windows, `phys-mem` uses `Win32_PhysicalMemory` and `phys-disk` uses
 `Get-PhysicalDisk`, both via PowerShell — make sure `powershell.exe` is on `PATH`.
 
+## What `sudo retch` actually changes
+
+Running under `sudo` is not simply "retch with more fields" — it trades one set for
+another, because sudo's default `env_reset` clears most of the environment. Diffing a
+`sudo retch --full` run against a plain one is therefore not a fair before/after.
+
+| | Field |
+|---|---|
+| **Root only** | `phys-mem` (DMI tables, mode `0400 root`); the snapshot count in `btrfs` (`btrfs subvolume list -s`) |
+| **User only** | `editor` (`$VISUAL`/`$EDITOR`), `desktop` and `wm` (`XDG_CURRENT_DESKTOP` and friends) |
+
+The `btrfs` snapshot count is *omitted*, never shown as `0`, when it can't be read, so
+"couldn't check" is never mistaken for "no snapshots".
+
+**`Packages` used to be on the root-only list and no longer is** (v0.6.18). It looked
+like a permissions limit but was a bug: the RPM SQLite database was opened read-write,
+and since it is root-owned inside a root-owned directory, SQLite could not create its
+journal sidecars and every query failed with `attempt to write a readonly database`.
+It is now opened read-only with `immutable=1` and works as a normal user. If you are on
+an older build, `sudo retch --fields packages` is the workaround.
+
 ## `weather` field is missing or slow
 
 `weather` requires network access (Open-Meteo for forecast data, ipinfo.io for
