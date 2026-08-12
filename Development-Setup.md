@@ -49,13 +49,73 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just clean` | Remove build artifacts |
 | `just audit` | Run `cargo audit` for known security advisories |
 | `just man` | Regenerate `docs/retch.1` from `docs/retch.1.md` via mandown |
-| `just install` | Build and install the binary + man page system-wide |
+| `just install` | Install from this checkout: binary + man page + completions |
+| `just install-tag VERSION` | Install a **released tag** — binary, completions and man page all *from that tag* |
+| `just install-man` | Install the man page to the XDG man directory |
+| `just install-completions` | Generate and install completions for six shells |
+| `just standard-check` | Verify the vendored install helpers still meet the shared cross-repo standard |
 | `just install-hooks` | Install git hooks (included in `just setup`) |
 | `just publish-check` | Verify packaging and dry-run publish for crates.io |
 | `just publish` | Publish both crates to crates.io (sysinfo first, then CLI) |
 | `just pr` | Automated Pre-PR gate — see below |
 | `just open-pr` | Runs `just pr`, then `gh pr create` if it passes — the only sanctioned way to open a PR |
 | `just merge-pr` | Squash-merge, switch to `main`, reset `WIP.md` — see below |
+
+## The install recipes, and the shared standard
+
+`just install` installs three things, and the dependency chain is the point: **`cargo install` on
+its own replaces only the binary**, leaving the man page and completions at whatever version last
+ran their recipe. A machine in this project's fleet was found running a current binary beside a man
+page eleven releases old, with nothing reporting it.
+
+Use **`just install-tag 0.6.20`** to install a release. It makes all three artefacts agree, which a
+hand-typed `cargo install --git --tag` does not:
+
+| artefact | source |
+|---|---|
+| binary | `cargo install --git --tag` — never `--path` |
+| completions | **the installed binary**, so they cannot disagree with its CLI |
+| man page | **the tag itself** (`git show v<version>:docs/retch.1`), not your working tree |
+
+It deliberately does *not* depend on `install-man`/`install-completions`, which work from the
+checkout — reusing them would pair a tag's binary with the worktree's man page.
+
+### Where completions actually go, and why two of these are non-obvious
+
+`scripts/install_completions.py` writes six shells' completions to XDG locations, with two
+exceptions that are measured rather than assumed:
+
+- **nushell on Windows reads only `%APPDATA%
+ushellutoload`** — one entry — and never
+  `~/.config/nushell/autoload`, whatever `XDG_CONFIG_HOME` says. Until v0.6.20 the helper wrote to
+  the XDG path, printed the path it had written, and delivered nothing.
+- **PowerShell on Windows** loads `$PROFILE`, which lives under `Documents\PowerShell` and can be
+  moved by OneDrive folder redirection. The helper still writes the XDG path but now reports it as
+  `NOT ACTIVE` there rather than implying it will be read.
+
+**zsh is checked, not claimed.** zsh reads completion functions only from directories on `fpath`,
+and `~/.local/share/zsh/site-functions` is not on it by default on any distribution — so the helper
+asks an *interactive* zsh and, if the directory is absent, prints the `fpath+=(…)` line to add. A
+non-interactive zsh sources neither `.zshrc` nor anything it includes, so asking one returns the
+built-in default and gives the wrong answer just as confidently.
+
+### The cross-repo standard
+
+`scripts/install_completions.py`, `scripts/install_man.py` and `templates/justfile-common.just` are
+**vendored byte-identically** in `retch`, `rusticprofile` and `etr`. The Justfile carries the common
+recipes between `# >>> COMMON (template v2)` and `# <<< COMMON`, with project facts (`BINS`,
+`MAN_PAGES`) in a `PROJECT` header above.
+
+Python rather than shell recipes is *this* repo's contribution to the standard (v0.6.16): it needs
+no `sh`, no `cygpath`, no coreutils and nothing from Git's `usrin` on Windows.
+
+**`just standard-check` runs the helpers' own `--self-test`, and `just check` depends on it.** It is
+not a text diff — three separate repositories cannot diff each other's files, and a diff would pass
+happily on a repo that never adopted the standard. The self-tests assert the invariants directly,
+including the Windows nushell path that was wrong here for months.
+
+**Editing inside the markers means changing the standard**: edit the template and the helpers, bump
+their versions, and propagate to the sibling repos in their own PRs.
 
 ## Opening a Pull Request
 
