@@ -10,6 +10,9 @@ adding a few things fastfetch doesn't do:
 
 - Native EDID display parsing (monitor vendor/model, refresh rate, preferred resolution)
   rather than relying on external tools
+- Input-device classification that declines to guess — see
+  [Keyboard and mouse classification](#keyboard-and-mouse-classification) below, where
+  fastfetch reports a mouse as a keyboard and vice versa on common wireless hardware
 - A dedicated `--full` mode with weather, FUSE-mount-aware disk detection, and full
   per-sensor temperature readings, layered on top of faster default modes
 - A TOML config engine with CLI-flag/config-file merge logic and `--generate-config` /
@@ -19,11 +22,10 @@ That said, fastfetch has broader hardware/desktop coverage today. As of this wri
 `retch` is missing:
 
 ### Hardware
-- **Keyboard**: Connected keyboards
-- **Mouse**: Connected mice
-- **TPM**: Trusted Platform Module device info
 
-(Brightness and PowerAdapter were added in v0.5.0 — Linux `brightness` and `power-adapter` fields.)
+*(All four hardware items are now closed. Brightness and PowerAdapter were added in v0.5.0 —
+Linux `brightness` and `power-adapter` fields. Keyboard, Mouse and TPM were added in v0.7.0 —
+Linux `keyboard`, `mouse` and `tpm` fields.)*
 
 ### GPU / Graphics
 - **OpenCL / OpenGL / Vulkan**: Highest supported API versions
@@ -46,6 +48,54 @@ That said, fastfetch has broader hardware/desktop coverage today. As of this wri
 
 If you rely on any of the fields above, fastfetch is the better fit until `retch`
 closes the gap — these are tracked in `NOTES.md` §6 in the main repo.
+
+### Keyboard and mouse classification
+
+`retch` and fastfetch both read the kernel's input-device tables, but they disagree about
+what to do when those tables are wrong — and on common wireless hardware they are.
+
+A peripheral paired through a Logitech Unifying/Bolt receiver is presented to the kernel
+with a **merged** capability set: the receiver synthesizes one descriptor covering every
+device class it can carry. Measured on one receiver carrying an MX Keys keyboard and an
+MX Master 3 mouse, every kernel-visible signal is identical for the two:
+
+| source | MX Keys (keyboard) | MX Master 3 (mouse) |
+|---|---|---|
+| `/proc/bus/input/devices` handlers | `sysrq kbd leds mouse6 event26` | `sysrq kbd leds mouse5 event25` |
+| `capabilities/rel` | `0x1943` | `0x1943` |
+| `capabilities/key` (alphabet block) | present | present |
+| udev `ID_INPUT_*` | `POINTINGSTICK` | `POINTINGSTICK` |
+| USB HID `bInterfaceProtocol` | `00` | `00` |
+| HID report descriptor prologue | `05 01 09 06 a1 01` | `05 01 09 06 a1 01` |
+
+The report descriptor looks authoritative and is not: it declares "Usage: Keyboard" for
+both, because it is synthesized by the receiver driver rather than read from the device.
+
+fastfetch 2.66 classifies from these capabilities, so on that hardware it lists the
+**MX Master 3 and MX Vertical as keyboards**, the **MX Keys as a mouse**, and repeats the
+MX Vertical in both lists — nine "mice" including the keyboard, both Wacom tablet endpoints,
+and a phantom PS/2 node.
+
+`retch` classifies **exclusively** — a device is a keyboard, a mouse, or neither, never both:
+
+1. **Keyboard** — a `kbd` handler *and* the full alphabetic key block. The handler alone is
+   not enough: power buttons, lid switches, `Video Bus` nodes, PC speakers, HDMI audio nodes,
+   vendor hotkey drivers and webcam consumer-control endpoints all register `kbd`.
+2. **Mouse** — a `mouseN` handler. Covers mice, touchpads and tablets.
+3. **Both** — a merged receiver endpoint. Resolved via the HID++ driver's battery
+   `model_name` (`"MX Keys Wireless Keyboard"` / `"Wireless Mouse MX Master 3"`), the one
+   place on the system where the device's real class survives.
+4. **Still ambiguous** — listed in *neither* field.
+
+Results are de-duplicated by name, since one physical peripheral routinely registers several
+evdev nodes under the same name.
+
+Step 4 is a deliberate trade. A paired-but-idle device exposes no battery node, so it is
+omitted rather than guessed into the wrong list — the same principle as suppressing
+`Users: 0` instead of printing a count that could not be determined. **`retch` will
+occasionally show fewer devices than fastfetch; it should not show them under the wrong
+heading.** If you would rather see everything the kernel reports, warts included, fastfetch
+is the better fit here.
 
 ### Cross-platform parity
 
