@@ -46,6 +46,7 @@ empty or omit it to show everything the current [output mode](How-It-Works) supp
 | `btrfs`, `zpool` | `--long` and above. `btrfs` (label + used/allocated space) is Linux only; `zpool` (pool allocation + health) is Linux/macOS, empty if `zpool` isn't installed |
 | `net`, `wifi`, `bluetooth`, `battery` | |
 | `shell`, `editor`, `terminal`, `terminal-font`, `terminal-size`, `desktop`, `wm` | |
+| `wm-theme`, `wallpaper`, `terminal-theme` | full mode only. `wm-theme` detects window decoration/frame theme (KWin, Xfwm4, Openbox, Fluxbox, IceWM, GTK/Mutter, Aqua, Windows themes); `wallpaper` detects active desktop background image path (GNOME, KDE Plasma, XFCE, Hyprland, Sway, Feh, Nitrogen, macOS AppKit, Windows registry); `terminal-theme` detects active color scheme / palette name or background/foreground colors (Kitty, Alacritty, WezTerm, Foot, Windows Terminal, Konsole, Ptyxis, iTerm2, Apple Terminal) |
 | `dns`, `domain-search` | `domain-search` (per-interface search domains via `resolvectl`) is full mode only |
 | `theme`, `icons`, `cursor`, `font`, `gamepad` | full mode only except `font` |
 | `users`, `packages`, `weather` | `weather` requires network access; full mode only by default. `packages` reads the RPM SQLite database read-only (`immutable=1`) on Fedora/RHEL, so it no longer needs root as of v0.6.18 |
