@@ -153,6 +153,14 @@ asks an *interactive* zsh and, if the directory is absent, prints the `fpath+=(â
 non-interactive zsh sources neither `.zshrc` nor anything it includes, so asking one returns the
 built-in default and gives the wrong answer just as confidently.
 
+**It takes a command NAME, never a path** (v0.9.4). Passing a path made the helper write the
+completion script *over the binary it was asked to read*. The output path is
+`directory / pattern.format(bin=binary)`, and `Path("/dest") / "/abs/path"` discards the left
+operand -- so an absolute argument relocated every write onto the path itself. Worse, `--from-path`
+runs `[binary]`, so a path *worked for the read* and only broke the write: generation succeeded and
+then destroyed its own input, exit 0, nothing printed. It is now refused before any file is written.
+Use `just install-completions`, or `python3 scripts/install_completions.py retch --from-path`.
+
 ### The cross-repo standard
 
 `scripts/install_completions.py`, `scripts/install_man.py` and `templates/justfile-common.just` are
