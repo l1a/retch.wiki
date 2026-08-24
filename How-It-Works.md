@@ -84,3 +84,39 @@ iTerm2, Sixel) first, then Chafa-based Unicode symbol art, then plain ASCII art
 (adapted from Fastfetch). Logo output is automatically suppressed whenever stdout is
 not a terminal (e.g. `retch | bat` or `retch > file`), so piping never produces
 garbled escape sequences in a file.
+
+### Placement
+
+When the terminal is wide enough, the field list renders on the left and the logo is
+**anchored to the right margin** — its right edge sits on the terminal's last column,
+whatever the width. Two independent numbers drive this, and keeping them separate is
+what makes it correct:
+
+| | what it controls |
+|---|---|
+| text column | how wide a field line beside the logo may grow before it wraps (45–65 columns) |
+| logo column | where the logo is drawn: `terminal width − logo width` |
+
+Before v0.9.2 these were the same value, so the logo was drawn wherever the text
+column happened to end — capped at column 65, which stranded everything to its right
+on any terminal wider than about 110 columns.
+
+Below 95 columns, or when the text column and logo cannot both fit, the layout falls
+back to **stacked**: the logo prints above the field list at column 0. Long lines that
+sit *below* the logo (`Wi-Fi`, `Net`, `Battery` in `--long`/`--full`) never influence
+the decision, since nothing overlaps them — only the field lines actually beside the
+logo do.
+
+Placement is logo-type agnostic. ASCII and Chafa are measured from their rendered
+text; the image protocols get their cell footprint from a single sizing function whose
+result feeds both the protocol escape and the layout, so the space reserved and the
+space drawn cannot disagree.
+
+### Measuring width
+
+Alignment is computed in **terminal columns, not characters**. A CJK ideograph or
+Hangul syllable occupies two columns, a combining mark none, and an emoji with a
+variation selector two. This matters for ordinary output, not just exotic input: the
+`media` and `player` fields surface arbitrary track metadata, so a Japanese or Korean
+song title is a normal value. Widths come from the `unicode-width` crate after ANSI
+escape sequences are stripped.

@@ -65,9 +65,16 @@ members = [
 ### 1. `retch-cli` (Root Package)
 The main binary command-line interface. It handles terminal detection, configuration parsing, logo rendering, and output formatting. All system information fetching and hardware detection logic lives in `retch-sysinfo`.
 
+Layout and logo geometry live in two places, and both are deliberately structured as pure functions so they can be tested without a terminal:
+
+- **`src/display.rs`** — `plan_layout()` decides side-by-side vs. stacked and returns two *separate* numbers: `text_column_width` (the wrap width for field lines beside the logo, clamped to 45–65) and `logo_column` (`terminal width − logo width`, i.e. flush against the right margin). Collapsing them into one value is what made the logo drift inward before v0.9.2. `compose_side_by_side_row()` builds a single rendered row from an info line, a logo line and the logo column. It is a free function rather than inline code in the render loop for a specific reason: `display()` previously carried a local `visible_len` closure that **shadowed** the module-level function of the same name, so the layout silently used an older character-counting implementation while the module function — and its unit tests — measured columns. A free function cannot be shadowed by a local binding in another function's body.
+- **`src/logo.rs`** — `fit_logo_cells()` is the single source of truth for a graphical logo's cell footprint. The same result feeds the protocol escape (Kitty `c=`/`r=`, iTerm2 `width=`/`height=`, the Sixel resize target) *and* `plan_layout`, so the reserved area and the drawn area cannot disagree. It rounds up at both the pixel and the cell step, so the reservation is never smaller than the image actually drawn.
+
+`visible_len()` measures **terminal columns**, not characters, via the `unicode-width` crate (a direct dependency of `retch-cli` with no transitive dependencies of its own). Every layout number in `display.rs` is denominated in columns, so a double-width glyph in a field value — a CJK track title from `media`/`player`, for instance — must count as two.
+
 The set of displayable fields — and which output mode (`--short`, standard, `--long`, `--full`) each one appears in — is defined once in `src/fields.rs` as a `FIELDS` table keyed by canonical field name and least-verbose `Mode`. The collection allow-list (`main.rs`), the display allow-list (`display.rs`), and the commented `fields = [...]` block in the generated config (`main.rs` / `config.rs`) all derive from it via `fields::fields_for(mode)` and `fields::config_fields_block()`, so they can no longer drift apart. A guardrail test additionally asserts every field is documented in `README.md` and the man page.
 
-### 2. `crates/sysinfo` (`retch-sysinfo` v0.1.31)
+### 2. `crates/sysinfo` (`retch-sysinfo`)
 The core system information library. All hardware detection and slow external queries live here, executed concurrently using `std::thread::scope`. Each subsystem is isolated in its own module.
 
 - **`fetch.rs`**: Parallel fetching pipeline. Spawns scoped threads for all slow queries and collects results into `SystemInfo`. Exposes `CollectOptions` to decouple collection from the CLI argument parser, making the library usable without `clap`.

@@ -55,6 +55,24 @@ script). This avoids dumping raw terminal graphics escape sequences into a file 
 another program's input. Set `show_logo = true` in config has no effect on this
 behavior — the piping check always wins.
 
+## Logo isn't on the right margin, or a row is misaligned
+
+Both were fixed in **v0.9.2** — check yours with `retch --version`. On earlier builds
+you may see one or both of:
+
+- **Logo floats in the middle of a wide terminal.** The logo was drawn where the text
+  column ended (capped at column 65) rather than at the right margin, so anything wider
+  than roughly 110 columns left a gap. It is now anchored to the terminal's last column.
+- **One row's logo sits a few columns further right than the others.** Line widths were
+  measured in characters rather than terminal columns, so any field value containing
+  double-width characters — most often a CJK or Hangul track title in `media` / `player`
+  — pushed that row's logo right by one column per wide character.
+
+If the logo still stacks *above* the field list, that is the layout falling back
+deliberately: it needs at least 95 columns, and enough room for the text column and the
+logo side by side. Widen the terminal, or use `--no-logo` if you would rather have the
+width back.
+
 ## macOS: binary is quarantined / won't run after download
 
 Prebuilt macOS release binaries are not yet code-signed or notarized (tracked as
