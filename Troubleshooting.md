@@ -73,6 +73,23 @@ deliberately: it needs at least 95 columns, and enough room for the text column 
 logo side by side. Widen the terminal, or use `--no-logo` if you would rather have the
 width back.
 
+## A wrapped field value looks wrong
+
+Long values wrap onto indented continuation lines. Three defects there were fixed in
+**v0.9.3**:
+
+- **The second line is a different colour.** Lines are colourised before they are
+  wrapped, so the opening escape stayed on the first line and the closing one on the
+  last — everything between rendered in the terminal's default colour.
+- **A comma went missing at the break.** `American Megatrends International, LLC.`
+  wrapped to `…International` / `LLC.`, which reads as two values. This one changed the
+  value's meaning, not just its appearance, so a `BIOS`/`Audio`/`DNS Server` line read
+  from a build before v0.9.3 may be missing a separator at a line break.
+- **A value wrapped early on a wide terminal.** Lines beside the logo wrapped to the
+  text column (at most 65) rather than to the space actually available up to the logo,
+  so a 283-column terminal could break a line at ~55 columns and leave the rest of the
+  gap empty.
+
 ## macOS: binary is quarantined / won't run after download
 
 Prebuilt macOS release binaries are not yet code-signed or notarized (tracked as

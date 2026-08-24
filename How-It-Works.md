@@ -94,8 +94,14 @@ what makes it correct:
 
 | | what it controls |
 |---|---|
-| text column | how wide a field line beside the logo may grow before it wraps (45–65 columns) |
+| text column | whether the layout goes side-by-side at all, and the minimum room reserved for text (45–65 columns) |
 | logo column | where the logo is drawn: `terminal width − logo width` |
+
+Field lines wrap to the space actually available: beside the logo that is
+`logo column − 2`, and below it (where nothing overlaps) the full terminal width.
+Before v0.9.3 the beside-logo case wrapped at the *text* column instead, so on a wide
+terminal a long value could break at ~55 columns with the rest of the gap to the logo
+left unused.
 
 Before v0.9.2 these were the same value, so the logo was drawn wherever the text
 column happened to end — capped at column 65, which stranded everything to its right
@@ -111,6 +117,20 @@ Placement is logo-type agnostic. ASCII and Chafa are measured from their rendere
 text; the image protocols get their cell footprint from a single sizing function whose
 result feeds both the protocol escape and the layout, so the space reserved and the
 space drawn cannot disagree.
+
+### Wrapping
+
+A field line too long for the space beside the logo wraps onto continuation lines
+indented to the value column. Two properties are preserved across a break, both fixed
+in v0.9.3:
+
+- **The separator is kept.** Breaking a comma-separated value leaves the comma on the
+  preceding line, so `American Megatrends International, LLC.` cannot be misread as two
+  separate values.
+- **The colour continues.** Lines are colourised before they are wrapped, so a split
+  value's opening escape sits on the first line and its closing reset on the last.
+  Continuation lines re-open the active colour and close it at each line end, which also
+  stops a colour bleeding into the logo column.
 
 ### Measuring width
 
