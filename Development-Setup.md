@@ -5,7 +5,8 @@ To build and contribute to `retch`, ensure you have the following prerequisites 
 ## Prerequisites
 - **Rust** (latest stable toolchain)
 - **just** (command runner for checking format, running tests, and compiling documentation)
-- **mandown** (required for generating the manual page via `just man` — `cargo install mandown`)
+- **mandown** ≥ 1.1.1 (required for generating the manual page via `just man` — `cargo install mandown`)
+  - **The version matters, because `just pr` compares your regenerated page against the committed one.** mandown 1.1.1 stopped emitting `.Bl`/`.El` around list items; those are *mdoc* macros and are undefined in `man(7)`, so groff warned twice on every page that carried them. An older mandown re-adds them, so `just man` produces a ~164-line diff and the gate fails — which reads as "my change broke the man page" and is not. Run `cargo install mandown` to update, then regenerate. The rendered output is identical either way; only the warnings differ.
 - **hyperfine** (optional, required for local CLI execution speed benchmarking)
 
 ## Nix / NixOS Setup
