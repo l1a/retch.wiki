@@ -208,6 +208,54 @@ expands to nothing and would fail silently. Take the flags, not the machinery.
 The two rpmlint errors that remain are spelling false-positives on `fastfetch` and
 `neofetch`, which are the actual project names.
 
+### Rebuilding COPR: why the trigger is the packaging commit, not the release
+
+`.github/workflows/copr.yml` rebuilds the COPR package on a push to `main` that touches
+`packaging/copr/**` or `.copr/**`. The obvious alternative — rebuild when a GitHub release is
+published — is **wrong here**, and it is worth understanding why before anyone "fixes" it.
+
+The spec pins `Version:` and a `Source0` tarball checksum to the last *released* tag, so it
+can only be bumped after that tag exists:
+
+| step | what the spec says |
+|---|---|
+| tag `vX` pushed | the **previous** version |
+| release workflow runs, release published | the **previous** version |
+| packaging bump committed to `main` | **`vX`** |
+
+A release- or tag-triggered rebuild fires on the first two rows and rebuilds the version COPR
+already has. The commit on the third row is the event that actually means "there is something
+new to build".
+
+`.copr/**` is in the filter as well, because the Makefile there is what *generates* the SRPM
+— a change to it alters the build without touching the spec. That is the same hole that was
+closed by adding `Justfile` to `packaging.yml`'s filter.
+
+### One-off setup, and why an uploaded SRPM cannot auto-rebuild
+
+A package first built from an uploaded `.src.rpm` has `source_type='upload'` and
+`auto_rebuild: False`. There is no source for COPR to re-fetch, so no webhook and no
+`build-package` can act on it. Convert it once:
+
+```
+copr-cli edit-package-scm kentobias/retch --name retch \
+  --clone-url https://github.com/l1a/retch.git \
+  --commit main --subdir packaging/copr --spec retch.spec \
+  --type make_srpm --webhook-rebuild off
+```
+
+`make_srpm` runs `.copr/Makefile`, which fetches `Source0` and builds the SRPM explicitly,
+rather than relying on `rpkg`'s handling of remote sources. `--webhook-rebuild off` is
+deliberate: the rebuild is driven by GitHub Actions on a path filter, and leaving COPR's own
+webhook on as well would double-trigger and rebuild on every unrelated push.
+
+Verify the Makefile locally with exactly the command COPR uses:
+
+```
+podman run --rm -v "$PWD:/src:ro,z" -v /tmp/out:/out:z -w /src fedora:latest \
+  bash -c 'dnf -y install make; make -f .copr/Makefile srpm outdir=/out'
+```
+
 ### Install paths: use the macros, and check the convention against the population
 
 The spec installs to `%{bash_completions_dir}`, `%{zsh_completions_dir}` and
