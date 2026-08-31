@@ -131,6 +131,73 @@ not execute the recipes that produced them.
 There is deliberately no local `aur-verify` recipe (rusticprofile has one) because retch's CI
 runs a real `makepkg` and asserts the packaged man page whenever a PR can affect packaging.
 
+## The COPR spec, and the compromises it names
+
+`packaging/copr/retch.spec` is the third packaging target, beside `packaging/aur` and
+`packaging/nixpkgs`. It is written for a COPR project with **"Enable internet access during
+builds" ON**, so `cargo build` resolves crates.io at build time and there is no vendor
+tarball. Two consequences follow, and both are commented in the spec itself:
+
+- **`--locked` is load-bearing.** With network access and no vendoring it is the only thing
+  pinning what gets resolved to what was actually tested. `Cargo.lock` is format 4 with 247
+  packages. Never drop it.
+- **This will not build in koji.** Fedora proper requires offline builds, so shipping there
+  would need a vendor tarball as `Source1` **and** `rusqlite`'s `bundled` feature replaced
+  with system sqlite. COPR is the endpoint; those are known, named compromises.
+
+`Version:` tracks the **last released tag**, not `Cargo.toml`, because `Source0` is a tag
+tarball that has to exist — the same reason `packaging/aur/PKGBUILD`'s `pkgver` does.
+
+### Building it locally without rpmbuild
+
+No development host here has `rpmbuild`, `mock` or `copr-cli`, so the spec is exercised in a
+container, the same way `.SRCINFO` is generated:
+
+```bash
+podman run --rm -v "$PWD/packaging/copr:/spec:ro,z" fedora:latest bash -c '
+  dnf -y install rpm-build rpmdevtools dnf-plugins-core
+  rpmdev-setuptree && cp /spec/retch.spec ~/rpmbuild/SPECS/
+  spectool -g -R ~/rpmbuild/SPECS/retch.spec
+  dnf -y builddep ~/rpmbuild/SPECS/retch.spec
+  rpmbuild -ba ~/rpmbuild/SPECS/retch.spec'
+```
+
+Note the mount is **`:z`, never `:Z`** — uppercase assigns a fresh private MCS category pair
+that would permanently relabel the directory, and this repo lives under a Syncthing folder
+whose own container then could not scan it.
+
+### Two traps that are specific to inspecting an RPM
+
+Both cost a debugging cycle here, and both are checkers failing while the package was correct.
+
+- **rpm compresses man pages**, so the packaged path is `usr/share/man/man1/retch.1.gz`. A
+  `%files` entry or an assertion naming the uncompressed `retch.1` reports it missing exactly
+  when it is present. The spec uses `retch.1*`. This is the `zipman` trap from the `aur` CI
+  job in RPM form.
+- **The `fedora` container image sets `tsflags=nodocs`**, so `dnf install` of the built
+  package silently skips the man page and a check against the installed path reports it
+  missing. Read the payload with `rpm2cpio` instead, or install with `--setopt=tsflags=`.
+
+### rpmlint, and why `debug_package` is nil
+
+Rust release builds carry no debuginfo (there is no `[profile.release] debug = true`), so
+rpm's debuginfo extraction finds nothing and fails on an empty package — hence
+`%global debug_package %{nil}`. That **also disables rpm's automatic strip pass**, which
+rpmlint reports as `unstripped-binary-or-object`, so the spec strips the binary explicitly.
+The two rpmlint errors that remain are spelling false-positives on `fastfetch` and
+`neofetch`, which are the actual project names.
+
+### Optional runtime dependencies
+
+Every external binary retch probes is optional — a missing one makes the field absent, never
+an error — so none is a hard `Requires`. They are split between `Recommends` (light:
+`chafa`, `curl`, `iproute`, `dmidecode`) and `Suggests` (the desktop stack), because dnf
+installs `Recommends` by default and dragging NetworkManager, bluez and xrandr onto a server
+install would be obnoxious. Establish these with `dnf repoquery`, not from memory: `xrandr`
+is its own package rather than part of `xorg-x11-server-utils`, **`wireless-tools` no longer
+exists in Fedora 44** (so `iwgetid` is not listed), and `zpool` is not packaged in Fedora at
+all.
+
 ## The install recipes, and the shared standard
 
 `just install` installs three things, and the dependency chain is the point: **`cargo install` on

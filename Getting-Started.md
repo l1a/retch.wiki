@@ -30,6 +30,18 @@ yay -S retch
 > cd packaging/aur && makepkg -si
 > ```
 
+### On Fedora (COPR)
+
+```sh
+sudo dnf copr enable kentobias/retch
+sudo dnf install retch
+```
+
+COPR is Fedora's community build service, not an official Fedora repository. Builds are
+provided for Fedora 43 and 44 on `x86_64` and `aarch64`. The spec lives in
+`packaging/copr/retch.spec`; see [Development Setup](Development-Setup) for how it is built
+and what compromises it makes.
+
 ### With Nix
 
 ```bash
