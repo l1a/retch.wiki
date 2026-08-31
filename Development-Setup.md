@@ -114,8 +114,22 @@ version and disagrees on the **checksum**.
 | `just aur-bump` | the declared checksum matches the real tarball | network |
 | CI `aur` job | the PKGBUILD builds, and the packaged man page is correct | GitHub Actions |
 
+**The CI job runs behind a `paths` filter, so "CI was green" is not the same as "CI checked
+the packaging."** It looks at a PR only when that PR touches something that can affect
+packaging: `packaging/**`, any `*.rs`, `Cargo.toml`/`Cargo.lock`, the flake, the workflow
+itself, or — since v0.9.6 — the **`Justfile`**, where the `aur-*` recipes live. That last one
+was a real hole rather than a theoretical one: a fix to the `aur-srcinfo` recipe that
+regenerated a byte-identical `.SRCINFO` (#203) touched only the `Justfile`, matched no filter
+in any workflow, and reported green having never been looked at.
+
+Note what the job does and does not do. It sources the PKGBUILD, verifies the declared
+checksum against the real tag tarball, runs `makepkg -s`, and inspects the packaged man page.
+It does **not** run `just`, `aur-srcinfo` or `aur-check` — there is no `just` and no podman in
+that container. So it proves the committed pair still builds and packages correctly; it does
+not execute the recipes that produced them.
+
 There is deliberately no local `aur-verify` recipe (rusticprofile has one) because retch's CI
-already runs a real `makepkg` on every PR and asserts the packaged man page.
+runs a real `makepkg` and asserts the packaged man page whenever a PR can affect packaging.
 
 ## The install recipes, and the shared standard
 
