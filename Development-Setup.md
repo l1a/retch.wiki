@@ -178,14 +178,48 @@ Both cost a debugging cycle here, and both are checkers failing while the packag
   package silently skips the man page and a check against the installed path reports it
   missing. Read the payload with `rpm2cpio` instead, or install with `--setopt=tsflags=`.
 
-### rpmlint, and why `debug_package` is nil
+### Build flags: use Fedora's, and let rpm produce debuginfo
 
-Rust release builds carry no debuginfo (there is no `[profile.release] debug = true`), so
-rpm's debuginfo extraction finds nothing and fails on an empty package — hence
-`%global debug_package %{nil}`. That **also disables rpm's automatic strip pass**, which
-rpmlint reports as `unstripped-binary-or-object`, so the spec strips the binary explicitly.
+The spec exports `RUSTFLAGS="%{build_rustflags}"` — Fedora's own flags, from
+`rust-srpm-macros`:
+
+```
+-Copt-level=3 -Cdebuginfo=2 -Ccodegen-units=1 -Cstrip=none -Cforce-frame-pointers=yes --cap-lints=warn
+```
+
+That buys distro hardening and codegen policy the spec would otherwise ignore, and the
+`-Cdebuginfo=2 -Cstrip=none` half is what makes rpm's debuginfo extraction work at all. A
+stock Rust release build emits no DWARF, so rpm finds nothing and the build dies on an empty
+debuginfo package — which is why an earlier version of this spec used
+`%global debug_package %{nil}` plus a hand-written `strip`. Both are gone.
+
+**This does not ship a debug build**, which is the natural worry and the wrong one.
+`-Copt-level=3` is in the same flag set; rpm moves the symbols out into `retch-debuginfo`
+and `retch-debugsource` and strips the binary in the main package. Verified after the
+change: `file` reports the shipped `/usr/bin/retch` as `stripped`, with zero `.debug_info`
+sections, and the main package is *smaller* than the hand-stripped one was.
+
+`rust-packaging`'s `%cargo_prep` / `%cargo_build` are deliberately **not** used. They assume
+Fedora's offline, vendored-dependency workflow and write a cargo config with `offline =
+true`, which fights the network-enabled build this spec is designed around. They are also
+not installed on the development hosts here — only `rust-srpm-macros` is, so `%{cargo_prep}`
+expands to nothing and would fail silently. Take the flags, not the machinery.
+
 The two rpmlint errors that remain are spelling false-positives on `fastfetch` and
 `neofetch`, which are the actual project names.
+
+### Install paths: use the macros, and check the convention against the population
+
+The spec installs to `%{bash_completions_dir}`, `%{zsh_completions_dir}` and
+`%{fish_completions_dir}` rather than hardcoded paths, so a future Fedora relocation is
+followed automatically. All three directories are owned by `filesystem`.
+
+Naming is where a small sample misleads. `ripgrep`, `fd-find` and `bat` all install
+`<cmd>.bash`, which makes a bare `retch` look wrong. Across the whole directory it is the
+reverse: **1382 completion files, only 10 use a `.bash` suffix** — `git`, `dnf`,
+`systemctl`, `ssh`, `flatpak` and `chezmoi` all use the bare command name, and
+bash-completion's loader accepts either form. All 69 files in `zsh/site-functions` are
+`_`-prefixed, and fish uses `<cmd>.fish`. Check the population, not three packages.
 
 ### Optional runtime dependencies
 
