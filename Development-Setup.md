@@ -255,11 +255,33 @@ rather than relying on `rpkg`'s handling of remote sources. `--webhook-rebuild o
 deliberate: the rebuild is driven by GitHub Actions on a path filter, and leaving COPR's own
 webhook on as well would double-trigger and rebuild on every unrelated push.
 
-Verify the Makefile locally with exactly the command COPR uses:
+### COPR runs the Makefile inside MOCK, and a container does not reproduce that
+
+This cost a failed build. `.copr/Makefile` originally ran `rpmdev-setuptree` and copied the
+spec into `$(HOME)/rpmbuild/SPECS`. That is correct in a plain container — and wrong on COPR,
+because **mock redefines rpm's `%{_topdir}` to `/builddir/build`**, so the directory never
+existed and the build died with `cp: cannot create regular file
+'/builddir/rpmbuild/SPECS/': No such file or directory`.
+
+The local test had been described as "exactly what COPR runs". It was exactly the *command*
+and not the *environment*, and the environment held the only difference that mattered.
+
+The Makefile now depends on neither `%{_topdir}` nor `$(HOME)` — it passes `_sourcedir` and
+`_srcrpmdir` explicitly with `--define`, so nothing can relocate them.
+
+**Test it both ways.** The second run is the one with diagnostic value:
 
 ```
-podman run --rm -v "$PWD:/src:ro,z" -v /tmp/out:/out:z -w /src fedora:latest \
-  bash -c 'dnf -y install make; make -f .copr/Makefile srpm outdir=/out'
+# happy path
+podman run --rm -v "$PWD:/src:ro,z" -v /tmp/out:/out:z fedora:latest bash -c '
+  dnf -y install make; cp -r /src /work && cd /work
+  make -f .copr/Makefile srpm outdir=/out'
+
+# with _topdir moved, as mock sets it -- this is what catches the class of bug above
+podman run --rm -v "$PWD:/src:ro,z" -v /tmp/out2:/out:z fedora:latest bash -c '
+  dnf -y install make; echo "%_topdir /builddir/build" > /root/.rpmmacros
+  cp -r /src /work && cd /work
+  make -f .copr/Makefile srpm outdir=/out'
 ```
 
 ### Install paths: use the macros, and check the convention against the population
