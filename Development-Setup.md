@@ -240,9 +240,15 @@ A package first built from an uploaded `.src.rpm` has `source_type='upload'` and
 ```
 copr-cli edit-package-scm kentobias/retch --name retch \
   --clone-url https://github.com/l1a/retch.git \
-  --commit main --subdir packaging/copr --spec retch.spec \
-  --type make_srpm --webhook-rebuild off
+  --commit main --method make_srpm --webhook-rebuild off
 ```
+
+**Two flags are easy to get wrong here, and both were wrong in the first version of this
+page.** It is `--method make_srpm`, not `--type` — `--type` selects the *versioning tool*
+and only accepts `git` or `svn`. And **no `--subdir`**: COPR runs `.copr/Makefile` from the
+repository root, and that Makefile refers to `packaging/copr/retch.spec` relative to the
+root, so pointing COPR at a subdirectory breaks it. Check `copr-cli edit-package-scm --help`
+rather than trusting a remembered invocation.
 
 `make_srpm` runs `.copr/Makefile`, which fetches `Source0` and builds the SRPM explicitly,
 rather than relying on `rpkg`'s handling of remote sources. `--webhook-rebuild off` is
