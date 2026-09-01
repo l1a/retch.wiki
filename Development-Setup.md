@@ -489,3 +489,12 @@ below), deletes the local feature branch, and resets `WIP.md` for the next sessi
   just bench-upload
   ```
   This requires `hyperfine` and `gh` (GitHub CLI) to be authenticated. It is also run automatically after merging into `main` if you have run `just setup`. On Windows, run from Git Bash; native cmd/PowerShell are not supported for this recipe.
+
+  **A local upload used to rewrite the whole of `dev/bench/data.js`** — the gh-pages commit
+  showed `1 insertion / ~22k deletions`, and the next CI run showed the inverse. That was
+  cosmetic (the dashboard parses either form) but it buried each upload's one real change in a
+  whole-file diff. Fixed in v0.9.11: the script now serialises the file exactly as
+  `github-action-benchmark` does. If you ever touch that serialisation, all three details
+  matter — `indent=2`, `ensure_ascii=False` (JavaScript does not escape non-ASCII and Python's
+  default does), and **no trailing newline**. Verify by round-tripping a CI-written `data.js`
+  and comparing sha256; three of the four plausible combinations do not reproduce it.
