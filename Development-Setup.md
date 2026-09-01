@@ -62,6 +62,7 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just aur-srcinfo` | Regenerate `.SRCINFO` with a real `makepkg` in a container (needs podman) |
 | `just aur-bump VERSION` | Point the PKGBUILD at a released tag and refresh the checksum |
 | `just aur-publish` | Push `packaging/aur` to the AUR (asks before publishing) |
+| `just post-release VERSION` | After a release: pin packaging to VERSION and open the next patch, as one gated PR |
 | `just copr-check` | Verify `packaging/copr/retch.spec` has not drifted (offline; run by `just check`) |
 | `just copr-bump VERSION` | Point the spec at a released tag: bump `Version`, reset `Release`, add a `%changelog` entry |
 | `just pr` | Automated Pre-PR gate — see below |
@@ -132,6 +133,31 @@ not execute the recipes that produced them.
 
 There is deliberately no local `aur-verify` recipe (rusticprofile has one) because retch's CI
 runs a real `makepkg` and asserts the packaged man page whenever a PR can affect packaging.
+
+## Releasing: the post-tag packaging bump is a normal PR
+
+Both packaging targets pin the last **released** tag — the PKGBUILD carries its tarball's
+sha256, the spec's `Source0` is a tag tarball — so neither can be bumped until the tag exists.
+The sequence is therefore:
+
+```bash
+git tag -a vX && git push origin vX     # CI builds the GitHub Release
+just publish                            # crates.io
+just post-release X                     # packaging pinned to X, Cargo.toml opened to X+1
+just open-pr                            # after reviewing the diff
+just aur-publish                        # after it merges
+```
+
+COPR needs no manual step: `copr.yml` rebuilds once `packaging/copr` lands on `main`.
+
+> **Releases up to v0.9.10 committed that packaging bump straight to `main`**, on the
+> documented belief that a PR was impossible because `just pr` hard-fails once `Cargo.toml`
+> equals the last tag. **That belief was wrong**, and it survived five releases and a backlog
+> entry without being tested. Step 2 of the gate is an *equality test against the last tag* —
+> not "did this PR bump anything" — so a packaging bump passes as long as it also opens the
+> next version, which every PR is supposed to do anyway. `just post-release` does both halves
+> in one branch. Verified by rewinding a clone to the real post-tag commit and watching all
+> eight gate steps pass on what the recipe produced.
 
 ## The COPR spec, and the compromises it names
 
