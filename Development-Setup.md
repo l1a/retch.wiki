@@ -62,6 +62,8 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just aur-srcinfo` | Regenerate `.SRCINFO` with a real `makepkg` in a container (needs podman) |
 | `just aur-bump VERSION` | Point the PKGBUILD at a released tag and refresh the checksum |
 | `just aur-publish` | Push `packaging/aur` to the AUR (asks before publishing) |
+| `just copr-check` | Verify `packaging/copr/retch.spec` has not drifted (offline; run by `just check`) |
+| `just copr-bump VERSION` | Point the spec at a released tag: bump `Version`, reset `Release`, add a `%changelog` entry |
 | `just pr` | Automated Pre-PR gate — see below |
 | `just open-pr` | Runs `just pr`, then `gh pr create` if it passes — the only sanctioned way to open a PR |
 | `just merge-pr` | Squash-merge, switch to `main`, reset `WIP.md` — see below |
@@ -150,8 +152,9 @@ tarball that has to exist — the same reason `packaging/aur/PKGBUILD`'s `pkgver
 
 ### Building it locally without rpmbuild
 
-No development host here has `rpmbuild`, `mock` or `copr-cli`, so the spec is exercised in a
-container, the same way `.SRCINFO` is generated:
+No development host here has `rpmbuild` or `mock` (`copr-cli` **is** now installed on
+irulan, as of 2026-09-01), so the spec is exercised in a container, the same way `.SRCINFO`
+is generated:
 
 ```bash
 podman run --rm -v "$PWD/packaging/copr:/spec:ro,z" fedora:latest bash -c '
@@ -271,18 +274,82 @@ The Makefile now depends on neither `%{_topdir}` nor `$(HOME)` — it passes `_s
 
 **Test it both ways.** The second run is the one with diagnostic value:
 
-```
-# happy path
-podman run --rm -v "$PWD:/src:ro,z" -v /tmp/out:/out:z fedora:latest bash -c '
-  dnf -y install make; cp -r /src /work && cd /work
-  make -f .copr/Makefile srpm outdir=/out'
+```bash
+# happy path -- catches a Makefile that hardcodes /builddir/build, which would work on
+# COPR and break every development box
+podman run --rm -v "$PWD:/src:ro,z" fedora:latest bash -c '
+  dnf -y install make rpm-build rpmdevtools
+  cp -r /src /work && cd /work && mkdir -p /tmp/out
+  make -f .copr/Makefile srpm outdir=/tmp/out'
 
-# with _topdir moved, as mock sets it -- this is what catches the class of bug above
-podman run --rm -v "$PWD:/src:ro,z" -v /tmp/out2:/out:z fedora:latest bash -c '
-  dnf -y install make; echo "%_topdir /builddir/build" > /root/.rpmmacros
-  cp -r /src /work && cd /work
-  make -f .copr/Makefile srpm outdir=/out'
+# mock's environment -- BOTH variables, in a FRESH container
+podman run --rm -v "$PWD:/src:ro,z" fedora:latest bash -c '
+  dnf -y install make rpm-build rpmdevtools
+  cp -r /src /work && cd /work && rm -rf .copr-sources
+  mkdir -p /builddir /tmp/out
+  export HOME=/builddir
+  echo "%_topdir /builddir/build" > /builddir/.rpmmacros
+  make -f .copr/Makefile srpm outdir=/tmp/out'
 ```
+
+> **Corrected 2026-09-01 (v0.9.10) — the version of this recipe published here until now
+> could not fail.** It set `%_topdir` alone, leaving `HOME=/root`. Under those conditions the
+> **pre-fix Makefile passes**: `rpmdev-setuptree` simply builds its tree wherever `_topdir`
+> points, and the copy into `$(HOME)/rpmbuild/SPECS` still succeeds. Reproducing the real
+> failure needs **`HOME=/builddir` as well**, because `/builddir/rpmbuild/SPECS` is the path
+> the error message actually names. It also needs a **fresh container**: reusing one lets the
+> happy-path run leave `/root/rpmbuild` behind for the second run to find, which hides the
+> failure a second way.
+>
+> Verified by reconstructing the pre-fix Makefile from commit `a606bbe` and watching it die
+> with the exact production message, then confirming the current one passes under the
+> identical condition. A regression test nobody has watched fail is not yet a regression test.
+
+**Since v0.9.10 this runs in CI**, so it is no longer something to remember to do by hand —
+see the layers table below.
+
+### The drift guard: `just copr-check` and the `copr` CI job
+
+`Version:` is bumped by a human, at release time, in a separate commit. Until v0.9.10 nothing
+checked the result — which is the exact construct, and the exact missing guard, that let
+`packaging/aur/PKGBUILD` sit **eleven releases** stale while CI stayed green. `just check` now
+runs `scripts/copr_check.py`, which asserts five things, all offline:
+
+1. `Version:` equals `packaging/aur/PKGBUILD`'s `pkgver`. Both record the last released tag,
+   so a disagreement means one of them was not bumped. This is the load-bearing check.
+2. `Version:` is not **ahead** of `Cargo.toml`. One-sided deliberately: the spec trails by a
+   whole release cycle by design, and a guard that fired on the normal state would be deleted.
+3. The newest `%changelog` entry matches `Version:`-`Release:`. rpm does not care, so it
+   drifts silently — and the changelog is what a user reads to see what they installed.
+4. `Source0` still refers to `%{version}` rather than a hardcoded number, which would decouple
+   the tarball from `Version:` while leaving both fields looking correct.
+5. `cargo build` still passes `--locked`. With internet-enabled COPR builds and no vendor
+   tarball it is the only thing pinning resolution; before this it was a comment saying
+   "Never drop it", which is not a guard.
+
+It **parses** the spec rather than calling `rpmspec`, for two reasons: `rpmspec` does not
+exist on Windows or macOS, where `just check` is expected to run, and it *expands macros* —
+which would make a hardcoded `Source0` and a `%{version}` one indistinguishable, deleting
+check 4 entirely.
+
+### What each layer actually proves (COPR)
+
+| layer | proves | needs |
+|---|---|---|
+| `just copr-check` | the spec is internally consistent and agrees with the AUR pair | nothing (pure Python) |
+| `just copr-bump` | the tag being pinned actually exists | network |
+| CI `copr` job | the SRPM builds, in a plain environment **and** under mock's | GitHub Actions |
+| COPR itself | the RPM builds, `%check` passes, on 4 chroots | a packaging commit on `main` |
+
+The CI job deliberately builds the **SRPM**, not the RPM: COPR already does the full
+~6-minute build on every packaging commit, so what CI adds is a signal *before* merge, which
+is the thing COPR cannot give.
+
+**`.copr/**` is in `packaging.yml`'s `pull_request` paths filter as of v0.9.10, and its
+absence was a real hole.** `copr.yml` watches `.copr/**`, but only on *push to main* — so a
+PR touching only `.copr/Makefile` was verified by nothing at all. That is how the v0.9.9 bug
+described above reached `main` and failed on COPR rather than in CI. It is the same hole
+v0.9.6 closed for the `Justfile`, one directory over.
 
 ### Install paths: use the macros, and check the convention against the population
 
