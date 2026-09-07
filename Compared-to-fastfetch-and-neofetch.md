@@ -31,10 +31,17 @@ Linux `keyboard`, `mouse` and `tpm` fields.)*
 - **OpenCL / OpenGL / Vulkan**: Highest supported API versions
 
 ### Storage & Filesystems
-- **DiskIO**: Disk I/O throughput
+*(Closed. DiskIO was added in v0.10.0 — the Linux `disk-io` field.)*
 
 ### Network
-- **NetIO**: Network I/O throughput
+*(Closed. NetIO was added in v0.10.0 — the Linux `net-io` field.)*
+
+Both report a rate, and retch measures it **across its own collection window** rather than
+sleeping for one: fastfetch's `NetIO` module takes 1.00 s where retch's costs nothing
+measurable in `--long`. Measured on the same machine, `retch --long` runs in 526 ms against
+`fastfetch -c all` at 1.097 s while reporting the same two fields. The trade is that retch's
+window varies by mode, so its figure is an average over the run rather than an instantaneous
+rate; requesting a field on its own tops the window up to ~100 ms.
 
 ### Desktop Environment & UI
 - **WMTheme**: Window manager theme
