@@ -168,7 +168,10 @@ was set by its slowest spawn. Those probes were migrated to native Win32 FFI, on
 - **v0.3.44** — `net` default-route lookup (~977 ms → native), cutting `--short` ~1149 → ~163 ms.
 - **v0.3.46** — `phys-disk` (`Get-PhysicalDisk`, ~1684 ms) → storage IOCTLs (~210 ms).
 - **v0.3.47** — `phys-mem` (`Win32_PhysicalMemory` ×2, ~600 ms) → `GetSystemFirmwareTable` SMBIOS (~152 ms).
-- **v0.3.48** — `bluetooth` (~1765 ms) → `bthprops` + SetupAPI (~150 ms).
+- **v0.3.48** — `bluetooth` (~1765 ms) → `bthprops` + SetupAPI (~150 ms). The `bthprops`
+  half was itself replaced in **v0.10.2**: it is BR/EDR-only, so it never reported a
+  Bluetooth Low Energy peripheral as connected. Connected devices now come from
+  `System.Devices.Connected` on each device node via SetupAPI, at no measurable cost.
 - **v0.3.49** — `cpu-usage` dropped a serial 200 ms sleep via `GetSystemTimes` window-diffing.
 - **v0.3.50** — `camera` (`Get-PnpDevice`, ~1359 ms) → SetupAPI (~155 ms). This was the last
   standard-mode PowerShell pole, so standard mode fell ~1558 → ~273 ms.
