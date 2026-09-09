@@ -33,7 +33,7 @@ escalate, except the temperature view (see below).
 
 ### `--short`
 Fast hardware-only snapshot. No network calls, no sensors, no cosmetic fields.
-Fields: `os`, `kernel`, `host`, `cpu`, `gpu`, `memory`, `disk`, `net`.
+Fields: `host`, `os`, `kernel`, `cpu`, `gpu`, `memory`, `disk`, `net`.
 
 ### Standard (no flag)
 Full system overview suitable for daily use. No slow fields, no sensors, no cosmetic
@@ -58,6 +58,11 @@ Long plus everything slow, verbose, or cosmetic. Suitable for reporting, screens
 or deep diagnostics — expect multi-second runtimes. Adds:
 - `temp` (all sensors) — replaces the consolidated `--long` view with every reading
 - `domain-search` — per-interface DNS search domains (via `resolvectl status` or equivalent)
+- `vulkan`, `opengl`, `opencl` — graphics/compute API versions (Linux). Each `dlopen`s
+  the relevant loader rather than linking it, so a machine without the library simply
+  omits the field. OpenGL reads `GL_VERSION` from a **headless EGL** context, so no
+  display server is needed. They sit in `--full` because the three cost ~80 ms of CPU
+  combined, though measurement shows that overlaps inside the existing concurrent scope
 - Cosmetic fields: `theme`, `icons`, `cursor` (`font`/`terminal-font` stay in `--long`
   — theme/icon/cursor detection involves sqlite/gsettings queries and is purely
   cosmetic, not diagnostic)

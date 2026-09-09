@@ -27,7 +27,7 @@ retch --merge-config       # add any missing keys (as comments) to an existing c
 | `logo` | string | detected distro | Override the auto-detected logo. Supported: `arch`, `debian`, `fedora`, `nixos`, `ubuntu`, `pop`, `manjaro`, `endeavouros`, `opensuse`, `mx`, `linuxmint`, `kali`, `zorin`, `garuda`, `macos`, `windows` (falls back to Tux for unknown values). |
 | `weather_location` | string | auto-detected via IP | City name, US ZIP code, or `"lat,lon"`. Equivalent to `--weather-location`. |
 | `weather_unit` | string | `"fahrenheit"` | `"fahrenheit"` or `"celsius"`. Equivalent to `--weather-unit`. |
-| `fields` | array of strings | all fields | Ordered list of fields to display. See [Fields](#fields) below. |
+| `fields` | array of strings | all fields | Which fields to display. This is a **membership test only** — it selects fields, it does **not** reorder output. Display order is fixed by retch. See [Fields](#fields) below. |
 
 ### Fields
 
@@ -38,6 +38,7 @@ empty or omit it to show everything the current [output mode](How-It-Works) supp
 |---|---|
 | `os`, `kernel`, `host`, `domain`, `chassis`, `init`, `locale`, `arch` | `domain` (DNS domain name) shown in `--long` and above |
 | `cpu`, `cpu-freq`, `cpu-cache`, `cpu-usage`, `gpu`, `motherboard`, `bios`, `bootmgr`, `display` | |
+| `vulkan`, `opengl`, `opencl` | Graphics/compute API versions (Linux, `--full`). `opencl` reports `no device enabled` when a platform advertises a version but exposes no usable device — the normal state for Mesa's rusticl until `RUSTICL_ENABLE` is set, and a case fastfetch reports as simply working |
 | `tpm` | `--long` and above, Linux only. TPM specification version (`2.0`, `1.2`) from `/sys/class/tpm`. Omitted when no TPM is present or its version can't be read — never guessed from the device's mere presence |
 | `keyboard`, `mouse` | `--long` and above, Linux only. Connected keyboards and pointing devices (mice, touchpads, tablets) from `/proc/bus/input/devices`, de-duplicated by name. Classification is exclusive: a device paired through a Logitech Unifying/Bolt receiver has a merged capability set that is identical for a keyboard and a mouse, so those are resolved via the HID++ battery `model_name` and, failing that, listed in **neither** field rather than the wrong one — see [Compared to fastfetch and neofetch](Compared-to-fastfetch-and-neofetch#keyboard-and-mouse-classification) |
 | `brightness`, `power-adapter`, `login-manager` | `--long` and above, Linux only (added in v0.5.0). Backlight percentage from `/sys/class/backlight`; AC adapter name + connection state from the `Mains` supply under `/sys/class/power_supply` (wattage is not reported — sysfs rarely exposes it); active display manager resolved from the `display-manager.service` systemd unit |
@@ -71,7 +72,7 @@ separator_color = "bright_black"
 # weather_unit = "celsius"
 
 fields = [
-    "os", "kernel", "host", "cpu", "gpu", "memory", "disk", "net",
+    "host", "os", "kernel", "cpu", "gpu", "memory", "disk", "net",
 ]
 ```
 
