@@ -31,10 +31,13 @@ Linux `keyboard`, `mouse` and `tpm` fields.)*
 - **OpenCL / OpenGL / Vulkan**: Highest supported API versions
 
 ### Storage & Filesystems
-*(Closed. DiskIO was added in v0.10.0 — the Linux `disk-io` field.)*
+*(Closed. DiskIO was added in v0.10.0 as the Linux `disk-io` field and extended to Windows
+in v0.11.0. **fastfetch reports no DiskIO on Windows at all**, so retch is ahead of it there
+rather than at parity.)*
 
 ### Network
-*(Closed. NetIO was added in v0.10.0 — the Linux `net-io` field.)*
+*(Closed. NetIO was added in v0.10.0 as the Linux `net-io` field and extended to Windows in
+v0.11.0. fastfetch does report NetIO on Windows, and pays ~0.59 s for it there.)*
 
 Both report a rate, and retch measures it **across its own collection window** rather than
 sleeping for one: fastfetch's `NetIO` module takes 1.00 s where retch's costs nothing

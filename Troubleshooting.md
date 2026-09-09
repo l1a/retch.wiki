@@ -122,3 +122,17 @@ If you have FUSE-mounted volumes (e.g. `cryfs`, `EncFS` vaults), disk detection 
 be skewed by slow `statvfs` calls on those mounts. Standard, `--short`, and `--long`
 modes already skip `fuse.*` mounts to avoid this; only `--full` mode probes them.
 Unmount FUSE volumes before benchmarking, or discount runs where they're mounted.
+
+## Windows: the same adapter appears twice in `Net`, with identical RX/TX
+
+Windows binds NDIS *lightweight filters* to each adapter — QoS Packet Scheduler, the WFP
+MAC-layer filters, the Native WiFi filter — and each one is reported by the OS as its own
+interface, carrying a copy of the adapter's own byte counters. So a single Wi-Fi card can
+show up as `Wi-Fi` plus several `Wi-Fi-<filter name>-0000` entries, all with the same
+totals.
+
+The `net-io` field excludes them (since v0.11.0), so `Net IO` reports each adapter once.
+The `Net` field does not yet: it builds its interface list from a different source, so a
+line like `Net: Wi-Fi-Native WiFi Filter Driver-0000 ... RX: 212.6 MB TX: 44.7 MB` beside
+the real `Wi-Fi` line is this, and the duplicate totals are not double-counted traffic —
+they are the same counters read twice. This is a known gap, tracked in NOTES.md §6a.
