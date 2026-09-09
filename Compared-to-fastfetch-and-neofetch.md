@@ -148,20 +148,30 @@ by how much. One block per physical machine.
 
 #### AMD Ryzen AI MAX+ 395 — Windows 11 Pro (build 26200), x86_64
 
-Measured July 2026 · hyperfine 1.20.0, 6–8 runs after 2 warmup runs (default `cmd.exe`
-shell) · fastfetch 2.65.2 · retch v0.3.50 — **still current as of v0.3.52**; v0.3.51 (tests)
-and v0.3.52 (a benchmark-upload tooling fix) made no runtime change, so these figures stand.
+Re-measured September 2026 · hyperfine 1.20.0, 6–10 runs after warmup (default `cmd.exe`
+shell) · fastfetch 2.65.2 · retch v0.11.2. The July 2026 figures for v0.3.50 are kept in the
+second table below, because the two tell different stories and the older one should not be
+quoted as current.
+
+| Mode | retch | fastfetch | Faster |
+|------|-------|-----------|--------|
+| short (`--short` vs `-c none`) | 220 ms | 88 ms | fastfetch, 2.5× |
+| standard (default vs default)  | 328 ms | 1361 ms | **retch, 4.2×** |
+| long (`--long` vs `-c all`)    | 3076 ms | 1467 ms | fastfetch, 2.1× |
+
+**Standard mode — the default invocation — is over 4× faster than fastfetch.** `--short` and
+`--long` are both behind on this machine, and that is tracked as a blocking issue rather than
+accepted: see the per-field analysis below. `--long` regressed against the July figures
+(1554 → 3076 ms) as the two remaining PowerShell-spawning probes got slower on this host, not
+because of any change in retch's own code paths.
+
+**July 2026, retch v0.3.50** (kept for comparison):
 
 | Mode | retch | fastfetch | Faster |
 |------|-------|-----------|--------|
 | short (`--short` vs `-c none`) | 164 ms | 74 ms | fastfetch, 2.2× |
 | standard (default vs default)  | 273 ms | 1348 ms | **retch, 4.9×** |
 | long (`--long` vs `-c all`)    | 1554 ms | 1340 ms | roughly tied |
-
-In **standard** mode (the default `retch` invocation) retch is now nearly 5× faster than
-fastfetch on this machine, and `--long` is at parity; only `--short` remains behind (a fixed
-process-startup margin). This is a large turnaround — earlier releases were slower than
-fastfetch across the board.
 
 **What changed:** retch's Windows gap had been process-spawn overhead — several probes each
 shelled out to PowerShell (~0.5–1.8 s of interpreter startup apiece), while fastfetch uses
@@ -180,8 +190,26 @@ was set by its slowest spawn. Those probes were migrated to native Win32 FFI, on
   standard-mode PowerShell pole, so standard mode fell ~1558 → ~273 ms.
 
 Cumulative over the series: short 1149 → 164 ms, **standard 1993 → 273 ms**, long 3462 →
-1554 ms. Remaining PowerShell spawns are `--full`-only (`gamepad`) or `--long` (`dns`,
-`battery`) — future migration candidates.
+1554 ms.
+
+- **v0.11.2** — `dns` (`Get-DnsClientServerAddress`, ~3409 ms) → `GetAdaptersAddresses`
+  (~385 ms). The remaining PowerShell spawns are `--full`-only (`gamepad`) and `--long`
+  (`battery`).
+
+**Windows `--long` is still behind fastfetch, and that is tracked rather than glossed
+over**: 3076 ms vs `fastfetch -c all` at 1467 ms, measured September 2026. A per-field
+sweep put the process-startup floor at ~322 ms with **41 of 56 `--long` fields within
+20 ms of it**; the outliers were `dns` (fixed in v0.11.2) and `battery` at ~2531 ms, which
+is the next candidate. Standard mode is unaffected — it carries neither field and runs
+~4.2× faster than fastfetch on the same machine.
+
+Two method notes worth keeping, both learned by getting them wrong. `-NoProfile` does
+**not** help these spawns: bare `powershell -Command exit` costs 893 ms with a profile and
+878 ms without, so the cost is interpreter startup plus real cmdlet work, not profile
+loading (the ~642 ms profile figure elsewhere in these notes is about *pwsh*, PowerShell 7,
+not Windows PowerShell 5.1). And timing a field in isolation does not predict its effect on
+a mode: `shell` measures 1284 ms alone but only 19 ms when removed from the full set,
+because it overlaps other probes.
 
 #### 13th Gen Intel Core i7-1360P — Fedora Linux 44 (Workstation Edition), x86_64
 
