@@ -125,14 +125,32 @@ Unmount FUSE volumes before benchmarking, or discount runs where they're mounted
 
 ## Windows: the same adapter appears twice in `Net`, with identical RX/TX
 
+**Fixed in v0.11.1.** If you are on v0.11.0 or earlier, this is what you were seeing.
+
 Windows binds NDIS *lightweight filters* to each adapter — QoS Packet Scheduler, the WFP
 MAC-layer filters, the Native WiFi filter — and each one is reported by the OS as its own
-interface, carrying a copy of the adapter's own byte counters. So a single Wi-Fi card can
-show up as `Wi-Fi` plus several `Wi-Fi-<filter name>-0000` entries, all with the same
-totals.
+interface, carrying a copy of the adapter's own byte counters. So a single Wi-Fi card could
+show up as `Wi-Fi` plus a `Wi-Fi-<filter name>-0000` entry with the same totals. The
+duplicate figures were never double-counted traffic; they are the same counters read twice.
 
-The `net-io` field excludes them (since v0.11.0), so `Net IO` reports each adapter once.
-The `Net` field does not yet: it builds its interface list from a different source, so a
-line like `Net: Wi-Fi-Native WiFi Filter Driver-0000 ... RX: 212.6 MB TX: 44.7 MB` beside
-the real `Wi-Fi` line is this, and the duplicate totals are not double-counted traffic —
-they are the same counters read twice. This is a known gap, tracked in NOTES.md §6a.
+Two things went wrong together, and only the first is Windows-specific:
+
+- the filter instance was listed as an interface at all (`net-io` had excluded them since
+  v0.11.0; `Net` now does too);
+- **both** lines were rendered as the *active* interface, in bright blue, because the
+  active interface was matched with a substring test against the rendered line — and
+  `Wi-Fi-Native WiFi Filter Driver-0000` contains `Wi-Fi`. That half was not
+  Windows-specific: on Linux an active `eth0` matched an `eth0.100` VLAN and any `veth0…`
+  pair the same way, highlighting and re-ordering the wrong line. Both now compare
+  interface names exactly.
+
+## `Net` shows nothing in standard mode, but `--long` lists interfaces
+
+**Fixed in v0.11.1**, on versions before which this could happen whenever retch could not
+work out which interface carried the default route — being offline, or an unusual routing
+setup. Standard mode shows a single `Net` line and is supposed to fall back to the first
+interface that is up; that fallback tested the rendered line for the literal `[Up]`, which
+never appears, because the status is colourised (the bytes are `[`, an escape sequence,
+`Up`, another escape, `]`). So the fallback never fired and no line was printed at all.
+`--long` and `--full` were unaffected — they list every interface and never needed the
+fallback.
