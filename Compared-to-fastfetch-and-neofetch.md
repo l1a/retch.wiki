@@ -155,31 +155,48 @@ by how much. One block per physical machine.
 
 #### AMD Ryzen AI MAX+ 395 — Windows 11 Pro (build 26200), x86_64
 
-Re-measured September 2026 · hyperfine 1.20.0, 8 runs after 2 warmup runs (default `cmd.exe`
-shell) · fastfetch 2.65.2 · retch v0.13.1. The July 2026 figures for v0.3.50 are kept in the
+Re-measured September 2026 · hyperfine 1.20.0, 6–15 runs after warmup (default `cmd.exe`
+shell) · fastfetch 2.65.2 · retch v0.13.2. The July 2026 figures for v0.3.50 are kept in the
 second table below, because the two tell different stories and the older one should not be
 quoted as current.
 
 | Mode | retch | fastfetch | Faster |
 |------|-------|-----------|--------|
-| short (`--short` vs `-c none`) | 217 ms | 65 ms | fastfetch, 3.3× |
-| standard (default vs default)  | 312 ms | 890 ms | **retch, 2.8×** |
-| long (`--long` vs `-c all`)    | 447 ms | 978 ms | **retch, 2.2×** |
+| short (`--short` vs `-c none`) | 51 ms | 78 ms | **retch, 1.5×** |
+| standard (default vs default)  | 142 ms | 1188 ms | **retch, 8.4×** |
+| long (`--long` vs `-c all`)    | 286 ms | 1312 ms | **retch, 4.6×** |
+| full (`--full` vs `-c all`)    | 1445 ms | 1334 ms | fastfetch, 1.08× |
 
-**`--long` is now faster than fastfetch on Windows, where it used to be slower.** It measured
-3076 ms against fastfetch's 1467 ms in the v0.11.2 table this replaces; the difference is
-that every PowerShell spawn in that mode has since gone native — `dns` in v0.11.2
-(~3409 → ~385 ms) and `battery` in v0.13.1 (~2531 ms → ~10 ms over the process-startup
-floor). Nothing about the measurement method changed.
+**retch is now faster than fastfetch in every Windows mode except `--full`.** `--short` was
+the last one behind, and in the v0.13.1 table this replaces it read 217 ms against 65 ms.
 
-**Compare the ratios, not the absolute numbers, across these tables.** The whole machine was
-quieter for this run — fastfetch's own `-c all` reads 978 ms here against 1467 ms in the
-previous table — so absolutes drift with system state while the ratio is the stable claim.
+**Compare the ratios, not the absolute numbers, across these tables.** Absolutes drift with
+how busy the machine is — fastfetch's own `-c none` reads 78 ms here and 65 ms in the
+previous table, unchanged binary — while the ratio is the stable claim.
 
-**`--short` remains slower than fastfetch, and no probe explains it.** A per-field sweep put
-the process-startup floor at ~314 ms with 41 of 56 `--long` fields inside 20 ms of it, so in
-`--short` the fields are effectively free and the floor itself is the cost. That is a startup
-problem rather than a probing one, and it is still tracked as blocking.
+**What `--short` actually cost, and why the previous explanation here was wrong.** The
+v0.13.1 text said a per-field sweep had put the process-startup floor at ~314 ms with 41 of
+56 fields inside 20 ms of it, so "the floor itself is the cost… a startup problem rather than
+a probing one." Every number in that was real and the conclusion was not. Two `sysinfo` calls
+were being made on every run regardless of which fields were selected, and both reached for
+Windows performance counters, whose first touch in a process costs ~180–195 ms:
+
+- `System::load_average()` was ungated. On Windows sysinfo has no native load average and
+  synthesises one from a PDH counter sampled every **5 seconds** into a process-local static
+  that starts at zero — so in a program that exits in well under a second it can only ever
+  return `0.00, 0.00, 0.00`. retch never displayed it, and paid ~190 ms for it.
+- `CpuRefreshKind::everything()` asked for CPU frequency on every run. The `Cpu` field needs
+  only brand and core count, which come from the static CPU list; requesting frequency is
+  what made `System::new_with_specifics` cost 195.5 ms instead of 0.5 ms.
+
+**The sweep could not see this, because its own baseline paid it too.** The sweep timed each
+field against a `--fields os` control, and `--fields os` pays both costs — so subtracting the
+control cancelled exactly the constant being hunted, and "41 of 56 fields within 20 ms of the
+floor" is that cancellation seen from the other side rather than evidence of a cheap field
+set. The honest floor is the command that probes nothing: `retch --version` measures
+**17.9 ms** against `fastfetch --version` at **46.8 ms**, so retch's own startup was never
+slow — it begins about 2.6× faster than fastfetch. If you sweep fields on any platform, build
+the baseline from `--version`, or instrument absolute elapsed time from process start.
 
 **July 2026, retch v0.3.50** (kept for comparison):
 
