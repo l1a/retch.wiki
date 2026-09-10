@@ -83,6 +83,15 @@ closes the gap — these are tracked in `NOTES.md` §6 in the main repo.
 `retch` and fastfetch both read the kernel's input-device tables, but they disagree about
 what to do when those tables are wrong — and on common wireless hardware they are.
 
+**This section is about Linux.** macOS (supported since v0.16.0) does not have the problem
+at all: it publishes one `IOHIDDevice` per HID *interface*, each carrying its own primary
+usage, so the kernel states each device's role instead of leaving it to be inferred from
+capability bitmaps. retch filters to HID usage page 1 and reports usage 6 as a keyboard and
+usage 2 as a mouse — and a composite device such as an internal keyboard-and-trackpad is
+correctly listed under both fields, because it genuinely is both. On the machine used for
+this comparison retch also lists a connected Bluetooth keyboard that fastfetch misses
+(confirmed connected rather than merely paired via `system_profiler`).
+
 A peripheral paired through a Logitech Unifying/Bolt receiver is presented to the kernel
 with a **merged** capability set: the receiver synthesizes one descriptor covering every
 device class it can carry. Measured on one receiver carrying an MX Keys keyboard and an
