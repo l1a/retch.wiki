@@ -155,22 +155,31 @@ by how much. One block per physical machine.
 
 #### AMD Ryzen AI MAX+ 395 — Windows 11 Pro (build 26200), x86_64
 
-Re-measured September 2026 · hyperfine 1.20.0, 6–10 runs after warmup (default `cmd.exe`
-shell) · fastfetch 2.65.2 · retch v0.11.2. The July 2026 figures for v0.3.50 are kept in the
+Re-measured September 2026 · hyperfine 1.20.0, 8 runs after 2 warmup runs (default `cmd.exe`
+shell) · fastfetch 2.65.2 · retch v0.13.1. The July 2026 figures for v0.3.50 are kept in the
 second table below, because the two tell different stories and the older one should not be
 quoted as current.
 
 | Mode | retch | fastfetch | Faster |
 |------|-------|-----------|--------|
-| short (`--short` vs `-c none`) | 220 ms | 88 ms | fastfetch, 2.5× |
-| standard (default vs default)  | 328 ms | 1361 ms | **retch, 4.2×** |
-| long (`--long` vs `-c all`)    | 3076 ms | 1467 ms | fastfetch, 2.1× |
+| short (`--short` vs `-c none`) | 217 ms | 65 ms | fastfetch, 3.3× |
+| standard (default vs default)  | 312 ms | 890 ms | **retch, 2.8×** |
+| long (`--long` vs `-c all`)    | 447 ms | 978 ms | **retch, 2.2×** |
 
-**Standard mode — the default invocation — is over 4× faster than fastfetch.** `--short` and
-`--long` are both behind on this machine, and that is tracked as a blocking issue rather than
-accepted: see the per-field analysis below. `--long` regressed against the July figures
-(1554 → 3076 ms) as the two remaining PowerShell-spawning probes got slower on this host, not
-because of any change in retch's own code paths.
+**`--long` is now faster than fastfetch on Windows, where it used to be slower.** It measured
+3076 ms against fastfetch's 1467 ms in the v0.11.2 table this replaces; the difference is
+that every PowerShell spawn in that mode has since gone native — `dns` in v0.11.2
+(~3409 → ~385 ms) and `battery` in v0.13.1 (~2531 ms → ~10 ms over the process-startup
+floor). Nothing about the measurement method changed.
+
+**Compare the ratios, not the absolute numbers, across these tables.** The whole machine was
+quieter for this run — fastfetch's own `-c all` reads 978 ms here against 1467 ms in the
+previous table — so absolutes drift with system state while the ratio is the stable claim.
+
+**`--short` remains slower than fastfetch, and no probe explains it.** A per-field sweep put
+the process-startup floor at ~314 ms with 41 of 56 `--long` fields inside 20 ms of it, so in
+`--short` the fields are effectively free and the floor itself is the cost. That is a startup
+problem rather than a probing one, and it is still tracked as blocking.
 
 **July 2026, retch v0.3.50** (kept for comparison):
 
