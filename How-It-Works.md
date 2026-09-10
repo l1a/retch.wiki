@@ -58,10 +58,13 @@ Long plus everything slow, verbose, or cosmetic. Suitable for reporting, screens
 or deep diagnostics — expect multi-second runtimes. Adds:
 - `temp` (all sensors) — replaces the consolidated `--long` view with every reading
 - `domain-search` — per-interface DNS search domains (via `resolvectl status` or equivalent)
-- `vulkan`, `opengl`, `opencl` — graphics/compute API versions (Linux). Each `dlopen`s
-  the relevant loader rather than linking it, so a machine without the library simply
-  omits the field. OpenGL reads `GL_VERSION` from a **headless EGL** context, so no
-  display server is needed. They sit in `--full` because the three cost ~80 ms of CPU
+- `vulkan`, `opengl`, `opencl` — graphics/compute API versions. Each loads the relevant
+  loader at runtime rather than linking it (`dlopen` on Linux, `LoadLibraryA` on Windows),
+  so a machine without the library simply omits the field. **`vulkan` and `opencl` run on
+  Linux and Windows from the same probe code** — those APIs are identical across platforms
+  and only the loader filename differs, so the split is one small loader module rather than
+  duplicated probes. **`opengl` is Linux-only**: it reads `GL_VERSION` from a **headless
+  EGL** context, needing no display server, and stock Windows ships no EGL at all. They sit in `--full` because the three cost ~80 ms of CPU
   combined, though measurement shows that overlaps inside the existing concurrent scope
 - Cosmetic fields: `theme`, `icons`, `cursor` (`font`/`terminal-font` stay in `--long`
   — theme/icon/cursor detection involves sqlite/gsettings queries and is purely

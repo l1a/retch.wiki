@@ -28,7 +28,16 @@ Linux `brightness` and `power-adapter` fields. Keyboard, Mouse and TPM were adde
 Linux `keyboard`, `mouse` and `tpm` fields.)*
 
 ### GPU / Graphics
-- **OpenCL / OpenGL / Vulkan**: Highest supported API versions
+*(Closed. Added in v0.11.6 as the Linux `vulkan`, `opengl` and `opencl` fields; `vulkan` and
+`opencl` extended to Windows in v0.12.0. **`opengl` is still Linux-only** — its headless
+context comes from EGL, and stock Windows ships no `libEGL.dll`, so a Windows implementation
+needs WGL against a hidden window. fastfetch does report OpenGL on Windows, so that one line
+is a visible difference.*
+
+*On `opencl`, retch reports strictly more than fastfetch: fastfetch prints the platform
+version even when the platform exposes **no device**, which is the normal state for Mesa's
+rusticl until `RUSTICL_ENABLE` is set. On Windows, retch's Vulkan line is byte-identical to
+fastfetch's, and its OpenCL line additionally names the platform and device.)*
 
 ### Storage & Filesystems
 *(Closed. DiskIO was added in v0.10.0 as the Linux `disk-io` field and extended to Windows
