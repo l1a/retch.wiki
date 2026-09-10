@@ -63,8 +63,11 @@ or deep diagnostics — expect multi-second runtimes. Adds:
   so a machine without the library simply omits the field. **`vulkan` and `opencl` run on
   Linux and Windows from the same probe code** — those APIs are identical across platforms
   and only the loader filename differs, so the split is one small loader module rather than
-  duplicated probes. **`opengl` is Linux-only**: it reads `GL_VERSION` from a **headless
-  EGL** context, needing no display server, and stock Windows ships no EGL at all. They sit in `--full` because the three cost ~80 ms of CPU
+  duplicated probes. **`opengl` needs a different mechanism per platform**, because it
+  needs a *context* to read a version from: Linux uses a **headless EGL** context, needing
+  no display server, while stock Windows ships no EGL — so there it registers a window
+  class, creates a 1×1 window that is **never shown**, sets a pixel format and reads
+  `GL_VERSION` from a WGL context, tearing all of it down afterwards. They sit in `--full` because the three cost ~80 ms of CPU
   combined, though measurement shows that overlaps inside the existing concurrent scope
 - Cosmetic fields: `theme`, `icons`, `cursor` (`font`/`terminal-font` stay in `--long`
   — theme/icon/cursor detection involves sqlite/gsettings queries and is purely
