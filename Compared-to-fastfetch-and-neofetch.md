@@ -28,8 +28,15 @@ Linux `brightness` and `power-adapter` fields. Keyboard, Mouse and TPM were adde
 Linux `keyboard`, `mouse` and `tpm` fields.)*
 
 ### GPU / Graphics
-*(Closed on both platforms. Added in v0.11.6 as the Linux `vulkan`, `opengl` and `opencl`
-fields, then extended to Windows in v0.12.0 (`vulkan`, `opencl`) and v0.13.0 (`opengl`).*
+*(Closed on all three platforms. Added in v0.11.6 as the Linux `vulkan`, `opengl` and
+`opencl` fields, then extended to Windows in v0.12.0 (`vulkan`, `opencl`) and v0.13.0
+(`opengl`), and to macOS in v0.15.0.*
+
+*On macOS `vulkan` is normally **absent**, and correctly so: the platform ships no Vulkan
+at all, only MoltenVK if a user installs it — fastfetch prints no Vulkan line there
+either. `opengl` is byte-identical to fastfetch (`4.1 Metal - 90.5`). Note that **the CGL
+profile requested decides the number**: the default and legacy profiles report `2.1` on
+the same machine, so retch asks for a core profile.*
 
 *On `opencl`, retch reports strictly more than fastfetch: fastfetch prints the platform
 version even when the platform exposes **no device**, which is the normal state for Mesa's
