@@ -30,6 +30,23 @@ yay -S retch
 > cd packaging/aur && makepkg -si
 > ```
 
+### On macOS (Homebrew)
+
+```sh
+brew tap l1a/retch
+brew install retch
+```
+
+The formula builds from source, so the first install compiles `retch` and needs Rust —
+Homebrew installs it as a build-time dependency. There is deliberately **no prebuilt
+bottle**: one has to be built, signed and uploaded per macOS version and architecture,
+which is a lot of release machinery for a small tool. The install also places the man page
+and completions for bash, zsh and fish.
+
+The formula lives in `packaging/homebrew/retch.rb` and is pushed to the tap by
+`just brew-publish` — the tap is never hand-edited. See
+[Development Setup](Development-Setup) for the guard that keeps it from drifting.
+
 ### On Fedora (COPR)
 
 ```sh

@@ -65,6 +65,9 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just post-release VERSION` | After a release: pin packaging to VERSION and open the next patch, as one gated PR |
 | `just copr-check` | Verify `packaging/copr/retch.spec` has not drifted (offline; run by `just check`) |
 | `just copr-bump VERSION` | Point the spec at a released tag: bump `Version`, reset `Release`, add a `%changelog` entry |
+| `just brew-check` | Verify `packaging/homebrew/retch.rb` has not drifted (offline; run by `just check`) |
+| `just brew-bump VERSION` | Point the formula at a released tag and refresh the checksum from the real tarball |
+| `just brew-publish` | Push the formula to the tap at `l1a/homebrew-retch` (asks before publishing) |
 | `just pr` | Automated Pre-PR gate — see below |
 | `just open-pr` | Runs `just pr`, then `gh pr create` if it passes — the only sanctioned way to open a PR |
 | `just merge-pr` | Squash-merge, switch to `main`, reset `WIP.md` — see below |
@@ -104,6 +107,28 @@ podman, because no development host here runs Arch. The AUR reads `.SRCINFO` for
 while *building* from the PKGBUILD, so a pair that disagrees does not fail loudly — the AUR
 advertises one version and builds another, and the first person to find out is a user whose
 install broke.
+
+### The three packaging guards
+
+`packaging/aur/PKGBUILD`, `packaging/copr/retch.spec` and `packaging/homebrew/retch.rb` all
+pin the **last released tag** — each carries that tarball's checksum, so none can be bumped
+until the tag exists. That means all three are bumped by a human at release time
+(`just post-release` does all three together), and each has an offline guard wired into
+`just check` so a forgotten bump cannot reach a commit:
+`aur_check.py`, `copr_check.py`, `brew_check.py`.
+
+That arrangement exists because the alternative failed: the PKGBUILD was an inert
+"reference copy" with no guard and sat **eleven releases** stale while every CI run was
+green. `brew_check.py` cross-checks the formula's version against *both* siblings, so the
+three are three independent recordings of one fact.
+
+All three guards deliberately treat "trailing `Cargo.toml`" as **normal** and only flag
+"ahead" — trailing by a whole release cycle is the repo's resting state, and a guard that
+fires there would be deleted within a week.
+
+The expensive halves run in CI: the `aur` job builds with real `makepkg`, `copr` builds the
+SRPM twice (once under mock's environment), and `brew` installs from source on a macOS
+runner and inspects the payload.
 
 `just check` runs `just aur-check`, which compares the two field-by-field including the
 expanded `source` URL. That catches the genuinely dangerous shape: a pair that agrees on the
