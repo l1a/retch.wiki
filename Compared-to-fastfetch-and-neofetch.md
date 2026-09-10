@@ -38,13 +38,18 @@ byte-identical to fastfetch's, and its OpenCL line additionally names the platfo
 device.)*
 
 ### Storage & Filesystems
-*(Closed. DiskIO was added in v0.10.0 as the Linux `disk-io` field and extended to Windows
-in v0.11.0. **fastfetch reports no DiskIO on Windows at all**, so retch is ahead of it there
-rather than at parity.)*
+*(Closed on every platform. DiskIO was added in v0.10.0 as the Linux `disk-io` field,
+extended to Windows in v0.11.0 and to macOS in v0.14.0 (IOKit `IOBlockStorageDriver`
+statistics, the source `iostat` reads). **fastfetch reports no DiskIO on Windows at all**,
+so retch is ahead of it there rather than at parity.)*
 
 ### Network
-*(Closed. NetIO was added in v0.10.0 as the Linux `net-io` field and extended to Windows in
-v0.11.0. fastfetch does report NetIO on Windows, and pays ~0.59 s for it there.)*
+*(Closed on every platform. NetIO was added in v0.10.0 as the Linux `net-io` field,
+extended to Windows in v0.11.0 and to macOS in v0.14.0. fastfetch does report NetIO on
+Windows, and pays ~0.59 s for it there. The macOS arm reads `sysctl(NET_RT_IFLIST2)` rather
+than the more obvious `getifaddrs`, whose `if_data` byte counters are **32-bit** and wrap
+every 4 GiB — the same trap as `GetIfTable` on Windows, and one that produces a
+plausible-looking wrong rate rather than an obvious failure.)*
 
 Both report a rate, and retch measures it **across its own collection window** rather than
 sleeping for one: fastfetch's `NetIO` module takes 1.00 s where retch's costs nothing
