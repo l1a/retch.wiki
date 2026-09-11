@@ -112,9 +112,15 @@ maintainers, not installation via an existing AUR helper. If `yay -S retch` /
 
 ```bash
 git clone https://github.com/l1a/retch.git
-cd retch/packaging/aur
-makepkg -si
+cd retch
+just aur-local            # needs just, python3 and makepkg
 ```
+
+`packaging/aur/PKGBUILD` is a **template** (`pkgver=@VERSION@`,
+`sha256sums=('@SHA256@')`), so `makepkg` cannot be pointed at it directly — it refuses `@`
+in a pkgver. `just aur-local` renders it for the last released tag and builds that, which is
+exactly the tarball the published AUR package builds. Nothing in the repository records a
+released version; see `scripts/render_packaging.py`.
 
 ## Local benchmarks look slower than expected
 

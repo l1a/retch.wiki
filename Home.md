@@ -7,7 +7,7 @@ distro logo, tuned to be faster than the tools it's compared against.
 > [!IMPORTANT]
 > **AUR account registrations suspended**: New user registrations on the Arch User
 > Repository are temporarily disabled by Arch Linux. You can still install locally by
-> cloning the repository and running `makepkg -si` inside `packaging/aur`. See
+> cloning the repository and running `just aur-local`. See
 > [Getting Started](Getting-Started) for details.
 
 ## Vibe coded

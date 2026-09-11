@@ -25,10 +25,14 @@ yay -S retch
 
 > [!NOTE]
 > New account registrations on the Arch User Repository are temporarily suspended by
-> Arch Linux. While registrations are down, you can still build and install locally:
+> Arch Linux. While registrations are down, you can still build and install locally from
+> a clone:
 > ```bash
-> cd packaging/aur && makepkg -si
+> just aur-local            # needs just, python3 and makepkg
 > ```
+> `packaging/aur/PKGBUILD` is a template whose `pkgver`/`sha256sums` are filled in from the
+> tag at publish time, so it cannot be handed to `makepkg` directly. The recipe renders it
+> for the last released tag and builds that, which is the same tarball the AUR builds.
 
 ### On macOS (Homebrew)
 

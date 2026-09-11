@@ -57,48 +57,71 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just standard-check` | Verify the vendored install helpers still meet the shared cross-repo standard |
 | `just install-hooks` | Install git hooks (included in `just setup`) |
 | `just publish-check` | Verify packaging and dry-run publish for crates.io |
-| `just publish` | Publish both crates to crates.io (sysinfo first, then CLI) |
-| `just aur-check` | Verify `packaging/aur/.SRCINFO` still agrees with its PKGBUILD (offline; run by `just check`) |
-| `just aur-srcinfo` | Regenerate `.SRCINFO` with a real `makepkg` in a container (needs podman) |
-| `just aur-bump VERSION` | Point the PKGBUILD at a released tag and refresh the checksum |
-| `just aur-publish` | Push `packaging/aur` to the AUR (asks before publishing) |
-| `just post-release VERSION` | After a release: pin packaging to VERSION and open the next patch, as one gated PR |
-| `just copr-check` | Verify `packaging/copr/retch.spec` has not drifted (offline; run by `just check`) |
-| `just copr-bump VERSION` | Point the spec at a released tag: bump `Version`, reset `Release`, add a `%changelog` entry |
-| `just brew-check` | Verify `packaging/homebrew/retch.rb` has not drifted (offline; run by `just check`) |
-| `just brew-bump VERSION` | Point the formula at a released tag and refresh the checksum from the real tarball |
-| `just brew-publish` | Push the formula to the tap at `l1a/homebrew-retch` (asks before publishing) |
+| `just publish` | Publish both crates to crates.io (sysinfo first, then CLI); refuses unless `HEAD` is the tag |
+| `just render-check` | Verify `scripts/render_packaging.py` still renders and still refuses (offline; run by `just check`) |
+| `just aur-check` | Verify the AUR PKGBUILD is still a template recording no version (offline; run by `just check`) |
+| `just aur-render VERSION DIR` | Render the PKGBUILD + generate `.SRCINFO` for a released tag into DIR (needs podman) |
+| `just aur-srcinfo DIR` | Generate `.SRCINFO` beside a **rendered** PKGBUILD in DIR (needs podman) |
+| `just aur-publish VERSION` | Render for a released tag and push to the AUR (asks before publishing) |
+| `just aur-local [VERSION]` | Render and `makepkg -si` locally, without the AUR (Arch only) |
+| `just copr-check` | Verify the COPR spec is still a template recording no version (offline; run by `just check`) |
+| `just copr-render` | Print the spec as `.copr/Makefile` will render it (offline) |
+| `just brew-check` | Verify the Homebrew formula is still a template recording no version (offline; run by `just check`) |
+| `just brew-publish VERSION` | Render for a released tag and push to the tap at `l1a/homebrew-retch` (asks first) |
 | `just pr` | Automated Pre-PR gate — see below |
 | `just open-pr` | Runs `just pr`, then `gh pr create` if it passes — the only sanctioned way to open a PR |
 | `just merge-pr` | Squash-merge, switch to `main`, reset `WIP.md` — see below |
 
-## The AUR recipes, and why `packaging/aur` is generated
+## The AUR recipes, and why `packaging/aur` is a template
 
-`packaging/aur/` holds the **source** of the published AUR package — both `PKGBUILD` and
-`.SRCINFO` — not a copy of it. That distinction is the whole point of these recipes.
+`packaging/aur/PKGBUILD` is a **template**, not a copy of the published package and not a
+publishable file. Its `pkgver` is `@VERSION@` and its `sha256sums` is `('@SHA256@')`;
+`scripts/render_packaging.py` fills both in at publish time, from the tag being released and
+the sha256 of the tarball it downloads. `.SRCINFO` is not tracked at all — it is generated
+from the rendered PKGBUILD.
 
-It used to be a "reference copy" that nothing rendered, nothing published and nothing checked.
-It reached **eleven releases** of lag (0.6.12 in-repo against 0.6.23 published), and because
-the copy was inert, the *live* AUR PKGBUILD kept two man-page defects long after they were
-fixed in the repo — every Arch install got a man page footed `$DATE` / `retch $pkgver`. A copy
-that looks authoritative and is not is worse than no copy at all.
+That shape is the answer to two separate failures.
+
+**First, drift.** The file used to be a "reference copy" that nothing rendered, published or
+checked, and it reached **eleven releases** of lag (0.6.12 in-repo against 0.6.23 published).
+Because the copy was inert, the *live* AUR PKGBUILD kept two man-page defects long after they
+were fixed in the repo — every Arch install got a page footed `$DATE` / `retch $pkgver`.
+v0.7.1 made it a real source with a guard; v0.9.10 and v0.17.2 did the same for the COPR spec
+and the Homebrew formula. Three guards, each comparing four recordings of one fact.
+
+**Second, and this is what v0.17.5 fixed: recording the fact forced a version bump on every
+release.** A checksum cannot be computed before its tag exists, so the bump had to be a
+post-tag commit; that commit had to be a reviewed PR; and `just pr` refuses a `Cargo.toml`
+equal to the last tag, so the PR had to open the *next* version too. `main` was therefore
+always naming a version that had never been released — which is how `just publish` on `main`
+came one command from putting an unreleased `retch-cli 0.17.4` on crates.io.
+
+Writing the fact down **once, at publish time** removes both: there is no copy to drift, and
+no commit to bump.
 
 ### Releasing to the AUR
 
 The tag must already exist, because the checksum comes from the release tarball:
 
 ```bash
-just aur-bump 0.7.0                          # verifies the tag, rewrites pkgver/pkgrel/sha256,
-                                             # regenerates .SRCINFO
-git add packaging/aur && git commit -m "aur: update to 0.7.0"
-just aur-publish                             # re-verifies, then pushes (asks first)
+just aur-publish 0.17.5     # downloads the tarball, computes its sha256, renders the
+                            # PKGBUILD, generates .SRCINFO, then pushes (asks first)
 ```
 
-`just aur-publish` refuses before touching the AUR if the pair disagrees, if the declared
-checksum does not match the real tarball, or if the AUR is in a maintenance window. It answers
-its confirmation prompt from `AUR_CONFIRM`, an interactive terminal, or piped input — so
-`AUR_CONFIRM=n just aur-publish` is a safe way to exercise every preflight check without
-publishing anything.
+Nothing is committed afterwards. `just aur-publish` refuses before touching the AUR if the
+rendered pair disagrees, if a sentinel survived the render, or if the AUR is in a maintenance
+window. It answers its confirmation from `AUR_CONFIRM`, an interactive terminal, or piped
+input — so `AUR_CONFIRM=n just aur-publish 0.17.5` is a safe way to exercise every preflight
+check without publishing anything.
+
+### Installing locally without the AUR
+
+`makepkg` refuses `@` in a `pkgver`, so the template cannot be handed to it directly. Render
+first, which one recipe does:
+
+```bash
+just aur-local              # last released tag; or: just aur-local 0.17.5
+```
 
 ### Never hand-edit `.SRCINFO`
 
@@ -106,29 +129,36 @@ It is generated by a real `makepkg --printsrcinfo` running in `archlinux:base-de
 podman, because no development host here runs Arch. The AUR reads `.SRCINFO` for metadata
 while *building* from the PKGBUILD, so a pair that disagrees does not fail loudly — the AUR
 advertises one version and builds another, and the first person to find out is a user whose
-install broke.
+install broke. That comparison now happens inside `just aur-publish`, on the bytes about to
+be pushed, rather than against a committed copy of them.
 
-### The three packaging guards
+### The four packaging guards
 
-`packaging/aur/PKGBUILD`, `packaging/copr/retch.spec` and `packaging/homebrew/retch.rb` all
-pin the **last released tag** — each carries that tarball's checksum, so none can be bumped
-until the tag exists. That means all three are bumped by a human at release time
-(`just post-release` does all three together), and each has an offline guard wired into
-`just check` so a forgotten bump cannot reach a commit:
-`aur_check.py`, `copr_check.py`, `brew_check.py`.
+`packaging/aur/PKGBUILD`, `packaging/copr/retch.spec` and `packaging/homebrew/retch.rb` are
+templates that record **no released version**, and `just check` asserts exactly that, via
+`aur_check.py`, `copr_check.py` and `brew_check.py`. `render-check` is the fourth: it runs
+`render_packaging.py`'s self-test, because the renderer is the single implementation behind
+all three and the piece that has to *refuse* — a substitution that matched nothing, a
+sentinel that survived, a checksum that is not a real digest.
 
-That arrangement exists because the alternative failed: the PKGBUILD was an inert
-"reference copy" with no guard and sat **eleven releases** stale while every CI run was
-green. `brew_check.py` cross-checks the formula's version against *both* siblings, so the
-three are three independent recordings of one fact.
+That is a smaller claim than the guards used to make, about a stronger property. They used
+to compare four recordings of one fact against each other and treat "trailing `Cargo.toml`"
+as normal, "ahead" as a defect. Now there is one recording, made at publish time, so the
+drift they hunted is unrepresentable rather than detected.
 
-All three guards deliberately treat "trailing `Cargo.toml`" as **normal** and only flag
-"ahead" — trailing by a whole release cycle is the repo's resting state, and a guard that
-fires there would be deleted within a week.
+Neither check that mattered was dropped, they moved to where they can act:
 
-The expensive halves run in CI: the `aur` job builds with real `makepkg`, `copr` builds the
-SRPM twice (once under mock's environment), and `brew` installs from source on a macOS
-runner, runs `brew audit --strict`, and inspects the payload.
+* the AUR **pair comparison** runs inside `just aur-publish` (`aur_check.py --dir`), on the
+  rendered files being pushed;
+* **newest `%changelog` entry matches `Version:`** moved into the renderer, which writes both
+  in one pass, so they cannot disagree.
+
+The expensive halves run in CI: the `aur` job renders for the last released tag, re-derives
+that tarball's sha256 and builds with real `makepkg`; `copr` builds the SRPM twice (once under
+mock's environment); `brew` renders, installs from source on a macOS runner, runs
+`brew audit --strict`, and inspects the payload. **Rendering is what CI now verifies** — a
+committed checksum could only ever be wrong invisibly until someone installed from the AUR,
+whereas a renderer that produces a wrong one fails in CI.
 
 **What the `brew` job does NOT prove:** it stages the formula in a `brew tap-new` *local*
 tap, which bypasses Homebrew 6.0's trust gate for third-party taps. So it verifies the
@@ -137,17 +167,14 @@ first running `brew trust`. That requirement is a documentation matter, covered 
 [Getting Started](Getting-Started). A local tap is still the right thing to test, because
 it exercises the formula in the pull request rather than whatever is already published.
 
-`just check` runs `just aur-check`, which compares the two field-by-field including the
-expanded `source` URL. That catches the genuinely dangerous shape: a pair that agrees on the
-version and disagrees on the **checksum**.
-
 ### What each layer actually proves
 
 | layer | proves | needs |
 |---|---|---|
-| `just aur-check` | the two files agree with each other | nothing (pure Python) |
-| `just aur-bump` | the declared checksum matches the real tarball | network |
-| CI `aur` job | the PKGBUILD builds, and the packaged man page is correct | GitHub Actions |
+| `just render-check` | the renderer still substitutes, and still refuses | nothing (pure Python) |
+| `just aur-check` | the PKGBUILD still records no version and no checksum | nothing (pure Python) |
+| `just aur-publish` | the computed checksum matches the real tarball, and the rendered pair agrees | network + podman |
+| CI `aur` job | the render is correct for the last released tag, the PKGBUILD builds, and the packaged man page is right | GitHub Actions |
 
 **The CI job runs behind a `paths` filter, so "CI was green" is not the same as "CI checked
 the packaging."** It looks at a PR only when that PR touches something that can affect
@@ -155,41 +182,43 @@ packaging: `packaging/**`, any `*.rs`, `Cargo.toml`/`Cargo.lock`, the flake, the
 itself, or — since v0.9.6 — the **`Justfile`**, where the `aur-*` recipes live. That last one
 was a real hole rather than a theoretical one: a fix to the `aur-srcinfo` recipe that
 regenerated a byte-identical `.SRCINFO` (#203) touched only the `Justfile`, matched no filter
-in any workflow, and reported green having never been looked at.
+in any workflow, and reported green having never been looked at. `scripts/render_packaging.py`
+is in the filter for the same reason, and a stronger one: `scripts/*_check.py` does not match
+it, and it writes the files that actually get published.
 
-Note what the job does and does not do. It sources the PKGBUILD, verifies the declared
-checksum against the real tag tarball, runs `makepkg -s`, and inspects the packaged man page.
-It does **not** run `just`, `aur-srcinfo` or `aur-check` — there is no `just` and no podman in
-that container. So it proves the committed pair still builds and packages correctly; it does
-not execute the recipes that produced them.
+Note what the job does and does not do. It renders the PKGBUILD for the last released tag,
+re-derives that tarball's sha256, reads the rendered file back, runs `makepkg -s`, and
+inspects the packaged man page. It does **not** run `just`, `aur-srcinfo` or `aur-check` —
+there is no `just` and no podman in that container, so `.SRCINFO` generation is not exercised
+there. It proves the render and the build; the pair check belongs to `aur-publish`.
 
 There is deliberately no local `aur-verify` recipe (rusticprofile has one) because retch's CI
 runs a real `makepkg` and asserts the packaged man page whenever a PR can affect packaging.
 
-## Releasing: the post-tag packaging bump is a normal PR
+## Releasing: no packaging commit, and no version bump
 
-Both packaging targets pin the last **released** tag — the PKGBUILD carries its tarball's
-sha256, the spec's `Source0` is a tag tarball — so neither can be bumped until the tag exists.
-The sequence is therefore:
+Nothing in the repository records a released version, so a release edits no files:
 
 ```bash
-git tag -a vX && git push origin vX     # CI builds the GitHub Release
-just publish                            # crates.io
-just post-release X                     # packaging pinned to X, Cargo.toml opened to X+1
-just open-pr                            # after reviewing the diff
-just aur-publish                        # after it merges
+git tag -a vX -m '...' --cleanup=verbatim && git push origin vX
+                             # CI builds the GitHub Release; copr.yml rebuilds COPR
+just publish                 # crates.io; refuses unless HEAD is the tag for Cargo.toml
+just aur-publish X           # renders + pushes to the AUR (needs podman)
+just brew-publish X          # renders + pushes to the Homebrew tap
 ```
 
-COPR needs no manual step: `copr.yml` rebuilds once `packaging/copr` lands on `main`.
+`main` then sits **at** the released version until the next feature PR bumps it — which is
+what makes `just publish` on `main` correct, and its HEAD-is-the-tag guard is what enforces
+that rather than trusting it. `PUBLISH_ANY_REF=1` overrides the guard deliberately.
 
-> **Releases up to v0.9.10 committed that packaging bump straight to `main`**, on the
-> documented belief that a PR was impossible because `just pr` hard-fails once `Cargo.toml`
-> equals the last tag. **That belief was wrong**, and it survived five releases and a backlog
-> entry without being tested. Step 2 of the gate is an *equality test against the last tag* —
-> not "did this PR bump anything" — so a packaging bump passes as long as it also opens the
-> next version, which every PR is supposed to do anyway. `just post-release` does both halves
-> in one branch. Verified by rewinding a clone to the real post-tag commit and watching all
-> eight gate steps pass on what the recipe produced.
+> **How this used to work, because old commits refer to it.** Releases up to v0.9.10
+> committed the packaging bump straight to `main`, on the documented belief that a PR was
+> impossible because `just pr` hard-fails once `Cargo.toml` equals the last tag. That belief
+> was wrong and survived five releases: step 2 of the gate is an *equality test against the
+> last tag*, not "did this PR bump anything". v0.9.12 turned the bump into a normal gated PR
+> (`just post-release`), and v0.17.5 removed the bump entirely by making the packaging
+> record no version at all. `just post-release`, `aur-bump`, `copr-bump` and `brew-bump` no
+> longer exist.
 
 ## The COPR spec, and the compromises it names
 
@@ -205,8 +234,16 @@ tarball. Two consequences follow, and both are commented in the spec itself:
   would need a vendor tarball as `Source1` **and** `rusqlite`'s `bundled` feature replaced
   with system sqlite. COPR is the endpoint; those are known, named compromises.
 
-`Version:` tracks the **last released tag**, not `Cargo.toml`, because `Source0` is a tag
-tarball that has to exist — the same reason `packaging/aur/PKGBUILD`'s `pkgver` does.
+`Version:` is `@VERSION@`, and `Source0` is the local `%{name}-%{version}.tar.gz`.
+`.copr/Makefile` renders the version from `Cargo.toml` and builds that tarball from the
+checkout COPR cloned, so the spec needs neither a published tag nor a network fetch for its
+source. It used to pin the last released tag, for the same reason the PKGBUILD's `pkgver`
+did — and that is what forced a post-tag commit, and therefore a version bump, on every
+release (see *Releasing*, above).
+
+Building the source from the checkout has a second effect worth more than the bump it
+removed: **a pull request can build its own SRPM.** While `Source0` pinned a released tag,
+the `copr` CI job could only ever build the *previous* release's source.
 
 ### Building it locally without rpmbuild
 
@@ -269,28 +306,37 @@ expands to nothing and would fail silently. Take the flags, not the machinery.
 The two rpmlint errors that remain are spelling false-positives on `fastfetch` and
 `neofetch`, which are the actual project names.
 
-### Rebuilding COPR: why the trigger is the packaging commit, not the release
+### Rebuilding COPR: the trigger is the tag (and why it used to be a commit)
 
-`.github/workflows/copr.yml` rebuilds the COPR package on a push to `main` that touches
-`packaging/copr/**` or `.copr/**`. The obvious alternative — rebuild when a GitHub release is
-published — is **wrong here**, and it is worth understanding why before anyone "fixes" it.
+`.github/workflows/copr.yml` rebuilds the COPR package when a `v*` tag is pushed, and pins
+the build to that tag with `copr-cli buildscm --commit <tag>`.
 
-The spec pins `Version:` and a `Source0` tarball checksum to the last *released* tag, so it
-can only be bumped after that tag exists:
+A tag trigger used to be **wrong**, and the reasoning is worth keeping because it explains
+what changed. The spec pinned `Version:` to the last *released* tag, so it could only be
+bumped after that tag existed:
 
-| step | what the spec says |
+| step | what the spec said |
 |---|---|
 | tag `vX` pushed | the **previous** version |
 | release workflow runs, release published | the **previous** version |
 | packaging bump committed to `main` | **`vX`** |
 
-A release- or tag-triggered rebuild fires on the first two rows and rebuilds the version COPR
-already has. The commit on the third row is the event that actually means "there is something
-new to build".
+A tag-triggered rebuild fired on the first two rows and rebuilt the version COPR already had,
+so the only event that meant "there is something new" was the commit on the third row.
 
-`.copr/**` is in the filter as well, because the Makefile there is what *generates* the SRPM
-— a change to it alters the build without touching the spec. That is the same hole that was
-closed by adding `Justfile` to `packaging.yml`'s filter.
+Row three no longer exists. `.copr/Makefile` renders the version from `Cargo.toml`, so at the
+moment `vX` is pushed the tree *is* what `vX` names — the tag is the event. Two guards keep
+that honest:
+
+* the workflow **refuses to build unless `Cargo.toml` equals the tag**, so a rebuild while
+  `main` is ahead of the last release cannot publish an unreleased NEVRA; and
+* `buildscm --commit <tag>` builds that exact committish, rather than `build-package`'s
+  stored `main`. That also closes a race the old trigger had: a merge landing in the minute
+  after a tag push would otherwise make COPR clone a tree ahead of the release.
+
+The paths filter is gone with the packaging commit. A push to `main` touching
+`packaging/copr/**` now means someone edited the template, which the PR-triggered `copr` job
+in `packaging.yml` already verifies by building an SRPM.
 
 ### One-off setup, and why an uploaded SRPM cannot auto-rebuild
 
@@ -366,42 +412,49 @@ podman run --rm -v "$PWD:/src:ro,z" fedora:latest bash -c '
 **Since v0.9.10 this runs in CI**, so it is no longer something to remember to do by hand —
 see the layers table below.
 
-### The drift guard: `just copr-check` and the `copr` CI job
+### The template guard: `just copr-check` and the `copr` CI job
 
-`Version:` is bumped by a human, at release time, in a separate commit. Until v0.9.10 nothing
-checked the result — which is the exact construct, and the exact missing guard, that let
-`packaging/aur/PKGBUILD` sit **eleven releases** stale while CI stayed green. `just check` now
-runs `scripts/copr_check.py`, which asserts five things, all offline:
+`Version:` used to be bumped by a human, at release time, in a separate commit, and until
+v0.9.10 nothing checked the result — the exact construct, and the exact missing guard, that
+let `packaging/aur/PKGBUILD` sit **eleven releases** stale while CI stayed green. Since
+v0.17.5 there is no recorded version to check, so `scripts/copr_check.py` asserts the
+property that makes drift impossible instead. All offline:
 
-1. `Version:` equals `packaging/aur/PKGBUILD`'s `pkgver`. Both record the last released tag,
-   so a disagreement means one of them was not bumped. This is the load-bearing check.
-2. `Version:` is not **ahead** of `Cargo.toml`. One-sided deliberately: the spec trails by a
-   whole release cycle by design, and a guard that fired on the normal state would be deleted.
-3. The newest `%changelog` entry matches `Version:`-`Release:`. rpm does not care, so it
-   drifts silently — and the changelog is what a user reads to see what they installed.
-4. `Source0` still refers to `%{version}` rather than a hardcoded number, which would decouple
-   the tarball from `Version:` while leaving both fields looking correct.
-5. `cargo build` still passes `--locked`. With internet-enabled COPR builds and no vendor
+1. `Version:` is exactly `@VERSION@` — an equality test, not "contains a sentinel": a spec
+   carrying `Version: 0.17.3` and a `@VERSION@` in a comment would pass the weaker one.
+2. No other preamble tag records a version number. Prose in `%description` is ignored, which
+   is the negative case that keeps the check usable.
+3. `Source0` is the local `%{name}-%{version}.tar.gz`. A URL would put the dependency on a
+   published tag back.
+4. `cargo build` still passes `--locked`. With internet-enabled COPR builds and no vendor
    tarball it is the only thing pinning resolution; before this it was a comment saying
    "Never drop it", which is not a guard.
+5. `%files` still carries `%license LICENSE NOTICE`. `%doc` can be stripped; `%license`
+   cannot, and NOTICE holds the MIT attribution for the adapted Fastfetch logos.
+6. The newest `%changelog` entry is real history, not a sentinel — the renderer *prepends*
+   the entry for the version it renders, so a sentinel here would yield two entries for one
+   version.
+
+The old "newest `%changelog` entry matches `Version:`-`Release:`" check was not dropped: it
+moved into `render_packaging.py`, which writes both in one pass, so they cannot disagree.
 
 It **parses** the spec rather than calling `rpmspec`, for two reasons: `rpmspec` does not
 exist on Windows or macOS, where `just check` is expected to run, and it *expands macros* —
-which would make a hardcoded `Source0` and a `%{version}` one indistinguishable, deleting
-check 4 entirely.
+which would make a hardcoded `Source0` and a `%{version}` one indistinguishable.
 
 ### What each layer actually proves (COPR)
 
 | layer | proves | needs |
 |---|---|---|
-| `just copr-check` | the spec is internally consistent and agrees with the AUR pair | nothing (pure Python) |
-| `just copr-bump` | the tag being pinned actually exists | network |
-| CI `copr` job | the SRPM builds, in a plain environment **and** under mock's | GitHub Actions |
-| COPR itself | the RPM builds, `%check` passes, on 4 chroots | a packaging commit on `main` |
+| `just copr-check` | the spec still records no version and builds from the checkout | nothing (pure Python) |
+| `just copr-render` | what the rendered spec actually says | nothing (pure Python) |
+| CI `copr` job | the SRPM builds **from the PR's own source**, in a plain environment **and** under mock's | GitHub Actions |
+| COPR itself | the RPM builds, `%check` passes, on 4 chroots | a `v*` tag |
 
 The CI job deliberately builds the **SRPM**, not the RPM: COPR already does the full
-~6-minute build on every packaging commit, so what CI adds is a signal *before* merge, which
-is the thing COPR cannot give.
+~6-minute build on every release, so what CI adds is a signal *before* merge, which is the
+thing COPR cannot give. Since `Source0` became a local archive it builds the pull request's
+own source rather than the previous release's.
 
 **`.copr/**` is in `packaging.yml`'s `pull_request` paths filter as of v0.9.10, and its
 absence was a real hole.** `copr.yml` watches `.copr/**`, but only on *push to main* — so a
