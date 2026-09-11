@@ -33,9 +33,22 @@ yay -S retch
 ### On macOS (Homebrew)
 
 ```sh
+brew trust l1a/retch    # Homebrew 6.0+ only
 brew tap l1a/retch
 brew install retch
 ```
+
+**Homebrew 6.0 and later require third-party taps to be trusted before their formulae will
+load.** Without `brew trust` first, `brew tap` fails with a message that blames the wrong
+thing:
+
+```
+Refusing to load formula l1a/retch/retch from untrusted tap l1a/retch.
+Error: Cannot tap l1a/retch: invalid syntax in tap!
+```
+
+The syntax is fine — that is just how the refusal surfaces. On Homebrew 5.x and earlier
+there is no `brew trust` command, so skip that line and tap directly.
 
 The formula builds from source, so the first install compiles `retch` and needs Rust —
 Homebrew installs it as a build-time dependency. There is deliberately **no prebuilt

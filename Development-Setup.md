@@ -128,7 +128,14 @@ fires there would be deleted within a week.
 
 The expensive halves run in CI: the `aur` job builds with real `makepkg`, `copr` builds the
 SRPM twice (once under mock's environment), and `brew` installs from source on a macOS
-runner and inspects the payload.
+runner, runs `brew audit --strict`, and inspects the payload.
+
+**What the `brew` job does NOT prove:** it stages the formula in a `brew tap-new` *local*
+tap, which bypasses Homebrew 6.0's trust gate for third-party taps. So it verifies the
+formula builds, installs and works — not that a user can `brew tap l1a/retch` without
+first running `brew trust`. That requirement is a documentation matter, covered in
+[Getting Started](Getting-Started). A local tap is still the right thing to test, because
+it exercises the formula in the pull request rather than whatever is already published.
 
 `just check` runs `just aur-check`, which compares the two field-by-field including the
 expanded `source` URL. That catches the genuinely dangerous shape: a pair that agrees on the
