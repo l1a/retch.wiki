@@ -176,20 +176,35 @@ by how much. One block per physical machine.
 
 #### AMD Ryzen AI MAX+ 395 — Windows 11 Pro (build 26200), x86_64
 
-Re-measured September 2026 · hyperfine 1.20.0, 6–15 runs after warmup (default `cmd.exe`
-shell) · fastfetch 2.65.2 · retch v0.13.2. The July 2026 figures for v0.3.50 are kept in the
-second table below, because the two tell different stories and the older one should not be
-quoted as current.
+Re-measured September 2026 · hyperfine with `-N` (no intermediate shell), 15–20 runs after
+warmup, **medians** · fastfetch 2.65.2 · retch v0.17.6. The July 2026 figures for v0.3.50 are
+kept in the second table below, because the two tell different stories and the older one
+should not be quoted as current.
 
 | Mode | retch | fastfetch | Faster |
 |------|-------|-----------|--------|
-| short (`--short` vs `-c none`) | 51 ms | 78 ms | **retch, 1.5×** |
-| standard (default vs default)  | 142 ms | 1188 ms | **retch, 8.4×** |
-| long (`--long` vs `-c all`)    | 286 ms | 1312 ms | **retch, 4.6×** |
-| full (`--full` vs `-c all`)    | 1445 ms | 1334 ms | fastfetch, 1.08× |
+| short (`--short` vs `-c none`) | 45 ms | 79 ms | **retch, 1.8×** |
+| standard (default vs default)  | 142 ms | 1339 ms | **retch, 9.4×** |
+| long (`--long` vs `-c all`)    | 424 ms | 1488 ms | **retch, 3.5×** |
+| full (`--full` vs `-c all`)    | 1314 ms | 1468 ms | **retch, 1.1×** |
 
-**retch is now faster than fastfetch in every Windows mode except `--full`.** `--short` was
-the last one behind, and in the v0.13.1 table this replaces it read 217 ms against 65 ms.
+**retch is faster than fastfetch in every Windows mode.** `--full` was the last one behind,
+and by much more than the v0.13.2 version of this table said: it read 1445 ms against
+1334 ms (1.08×), but re-measured before v0.17.6 it was **3226 ms against 1732 ms (1.86×)**,
+and `--long` had drifted from 286 ms to ~900 ms. Two probes were responsible:
+
+- **`gamepad` still spawned PowerShell** (`Get-PnpDevice`, ~2.0–2.5 s inside retch). It is
+  now one native SetupAPI enumeration (~100 ms) applying exactly the same predicate.
+- **`shell` reports the shell's version by spawning the shell**, which on Windows means
+  starting PowerShell (~200–570 ms). It ran *serially* after the concurrent probes, so every
+  `--long` and `--full` run paid it on the critical path; it now runs inside the concurrent
+  scope. The v0.11.2 sweep below had cleared `shell` because removing it from a `--fields`
+  set moved that harness by only 19 ms — but that harness does not model `--long`, as the
+  same section warns. Absolute elapsed-time marks inside `collect()` are what found it.
+
+**`--full`'s lead is thin and network-bound**: its wall-clock is set by `weather` and
+`public-ip`, which fastfetch's `-c all` runs as well, so the tails overlap (retch's slowest
+run 1.77 s against fastfetch's 1.60 s). The medians held in both run orders.
 
 **Compare the ratios, not the absolute numbers, across these tables.** Absolutes drift with
 how busy the machine is — fastfetch's own `-c none` reads 78 ms here and 65 ms in the
@@ -247,15 +262,19 @@ Cumulative over the series: short 1149 → 164 ms, **standard 1993 → 273 ms**,
 1554 ms.
 
 - **v0.11.2** — `dns` (`Get-DnsClientServerAddress`, ~3409 ms) → `GetAdaptersAddresses`
-  (~385 ms). The remaining PowerShell spawns are `--full`-only (`gamepad`) and `--long`
-  (`battery`).
+  (~385 ms).
+- **v0.13.1** — `battery` (`Get-CimInstance Win32_Battery`, ~2531 ms) → the battery device's
+  own IOCTLs (~10 ms over the startup floor), taking `--long` from behind fastfetch to ~2×
+  ahead.
+- **v0.17.6** — `gamepad` (`Get-PnpDevice`, ~2.0–2.5 s) → one SetupAPI enumeration
+  (~100 ms). That was the last field that shelled out to PowerShell to query the system. The
+  only PowerShell launch left is `shell` asking the running shell for its own version, and
+  since v0.17.6 that runs concurrently rather than on the critical path.
 
-**Windows `--long` is still behind fastfetch, and that is tracked rather than glossed
-over**: 3076 ms vs `fastfetch -c all` at 1467 ms, measured September 2026. A per-field
-sweep put the process-startup floor at ~322 ms with **41 of 56 `--long` fields within
-20 ms of it**; the outliers were `dns` (fixed in v0.11.2) and `battery` at ~2531 ms, which
-is the next candidate. Standard mode is unaffected — it carries neither field and runs
-~4.2× faster than fastfetch on the same machine.
+(An earlier version of this section said Windows `--long` was still behind fastfetch, at
+3076 ms against 1467 ms. That was true in September 2026 before v0.13.1, and is kept here
+only as the record of why `battery` was next; the current figures are in the table at the
+top of this section.)
 
 Two method notes worth keeping, both learned by getting them wrong. `-NoProfile` does
 **not** help these spawns: bare `powershell -Command exit` costs 893 ms with a profile and
