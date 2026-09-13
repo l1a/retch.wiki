@@ -68,6 +68,8 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just copr-render` | Print the spec as `.copr/Makefile` will render it (offline) |
 | `just brew-check` | Verify the Homebrew formula is still a template recording no version (offline; run by `just check`) |
 | `just brew-publish VERSION` | Render for a released tag and push to the tap at `l1a/homebrew-retch` (asks first) |
+| `just metadata-check` | Verify every channel's description and licence agrees with `packaging/metadata.toml` (offline; run by `just check`) |
+| `just github-metadata [--dry-run]` | Set the GitHub repo description and topics from `packaging/metadata.toml`, then read them back (release step 5) |
 | `just pr` | Automated Pre-PR gate — see below |
 | `just open-pr` | Runs `just pr`, then `gh pr create` if it passes — the only sanctioned way to open a PR |
 | `just merge-pr` | Squash-merge, switch to `main`, reset `WIP.md` — see below |
@@ -201,11 +203,36 @@ Nothing in the repository records a released version, so a release edits no file
 
 ```bash
 git tag -a vX -m '...' --cleanup=verbatim && git push origin vX
-                             # CI builds the GitHub Release; copr.yml rebuilds COPR
+                             # CI builds the GitHub Release; copr.yml rebuilds COPR and
+                             # pushes the COPR project page text
 just publish                 # crates.io; refuses unless HEAD is the tag for Cargo.toml
 just aur-publish X           # renders + pushes to the AUR (needs podman)
 just brew-publish X          # renders + pushes to the Homebrew tap
+just github-metadata         # the repo's About box, from packaging/metadata.toml
 ```
+
+### Channel text is part of each channel's publish
+
+Every channel shows users a description and a licence. `packaging/metadata.toml` is the one
+place they are written: the one-line summary, the Homebrew `desc`, the SPDX licence, the GitHub
+description and topics, and the COPR project page's description and instructions
+(`packaging/copr/project-*.md`).
+
+* **Text an artifact carries** — the crates.io description and README, the AUR `pkgdesc`, the
+  RPM's `Summary`/`%description`, the tap's `desc`, the Nix descriptions — ships with that
+  channel's own publish step. `just check` (`metadata-check`, also a `packaging.yml` job) fails
+  when any of those copies drifts from `metadata.toml`.
+* **Text that lives on the service** — the COPR project page and GitHub's About box — was never
+  touched by any release step, which is how both went stale (the COPR page quoted one machine's
+  benchmark numbers from an old release; GitHub and the flake named two of the four output
+  modes). `copr.yml` now pushes the COPR page on every tag, and `just github-metadata` sets the
+  About box and reads it back.
+
+The guard proves the copies **agree**, not that they are **true**. Before tagging, read the
+READMEs and these files for claims that are no longer right: the v0.17.9 review found a README
+flag that does not exist (`--ascii-only`), a `retch-sysinfo` example on crates.io that did not
+compile (it is now a doctest), and a Nix derivation declaring `gpl3Only` for a
+GPL-3.0-or-later project.
 
 `main` then sits **at** the released version until the next feature PR bumps it — which is
 what makes `just publish` on `main` correct, and its HEAD-is-the-tag guard is what enforces
