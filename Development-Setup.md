@@ -594,12 +594,35 @@ Use `just install-completions`, or `python3 scripts/install_completions.py retch
 ### The cross-repo standard
 
 `scripts/install_completions.py`, `scripts/install_man.py` and `templates/justfile-common.just` are
-**vendored byte-identically** in `retch`, `rusticprofile` and `etr`. The Justfile carries the common
-recipes between `# >>> COMMON (template v2)` and `# <<< COMMON`, with project facts (`BINS`,
-`MAN_PAGES`) in a `PROJECT` header above.
+**meant to be vendored byte-identically** in `retch`, `rusticprofile` and `etr`. The Justfile carries
+the common recipes between `# >>> COMMON (template v4)` and `# <<< COMMON`, with project facts
+(`BINS`, `MAN_PAGES`) in a `PROJECT` header above.
 
 Python rather than shell recipes is *this* repo's contribution to the standard (v0.6.16): it needs
 no `sh`, no `cygpath`, no coreutils and nothing from Git's `usr\bin` on Windows.
+
+**"Byte-identically" is the goal, and v4 exists because it was not true.** All three repos declared
+`template v3` while `standard-check`'s body differed — retch ran four plain `@"{{PY}}"` lines, the
+other two ran a `#!/usr/bin/env bash` recipe with an explicit `PYTHON-NOT-FOUND` guard. Each repo
+agreed with itself, so nothing looked wrong from inside any of them, and the version marker could not
+tell them apart.
+
+**v4 settled it in retch's favour, and the majority lost.** What decides it is which recipes each
+repo's `check` actually depends on:
+
+| repo | `check` dependencies that are shell-free |
+|---|---|
+| **retch** | **7 of 7** |
+| `etr` | 2 of 6 |
+| `rusticprofile` | 2 of 4 |
+
+retch is the only one where `just check` still runs on a default Windows PATH, which is exactly what
+v0.6.16 bought. So **`standard-check` is four plain lines and has no shebang**, and the guard is not
+missed: the sentinel is the literal string `PYTHON-NOT-FOUND`, so the unguarded failure reads
+`PYTHON-NOT-FOUND: command not found` and already names the problem.
+
+The rule is about the **gate**, not the whole block: `install-tag` inside the markers is a bash
+shebang recipe and stays one, because nothing runs it from `check`.
 
 **`just standard-check` runs the helpers' own `--self-test`, and `just check` depends on it.** It is
 not a text diff — three separate repositories cannot diff each other's files, and a diff would pass
