@@ -70,6 +70,7 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just brew-publish VERSION` | Render for a released tag and push to the tap at `l1a/homebrew-retch` (asks first) |
 | `just metadata-check` | Verify every channel's description and licence agrees with `packaging/metadata.toml` (offline; run by `just check`) |
 | `just text-check` | Refuse control characters and carriage returns in tracked text (offline; run by `just check`) |
+| `just wip-check` | Prove `update_wip.py` round-trips `WIP.md`'s CRLF line endings (offline; run by `just check`) |
 | `just github-metadata [--dry-run]` | Set the GitHub repo description and topics from `packaging/metadata.toml`, then read them back (release step 5) |
 | `just pr` | Automated Pre-PR gate — see below |
 | `just open-pr` | Runs `just pr`, then `gh pr create` if it passes — the only sanctioned way to open a PR |
@@ -89,15 +90,48 @@ Two defect classes, both of which this repo had already shipped:
   `\?` + BEL + `cpi#…`. That one sits in a `///` comment on a `pub fn`, so it reached the
   published rustdoc.
 - **A carriage return.** `.gitattributes` pins `* text=auto eol=lf`, and with that attribute set
-  **`git status` structurally cannot report a CRLF worktree** — git treats CRLF and LF as
-  equivalent, so the file reads as perfectly clean. `git ls-files --eol` is the oracle that can
-  answer (look for `i/lf w/crlf`).
+  git **normalises a CRLF worktree copy out of its own view** rather than reporting it. Measured
+  on git 2.55.0:
+
+  | asked | answer |
+  |---|---|
+  | `git status --short` | `` M <file>`` |
+  | `git diff` | **nothing** — no hunk, no name, only a stderr warning |
+  | `git add <file>`, then `git status` | **clean**, with every CR still on disk |
+
+  So the drift shows exactly once, as an ` M` with no diff behind it, and the first `git add`
+  erases the only signal while leaving every byte in place. `git ls-files --eol` is the
+  unambiguous oracle (look for `i/lf w/crlf`).
+
+  *v0.17.10 stated this as "`git status` structurally cannot report it", which is wrong; the real
+  mechanism is narrower and worse. Corrected in v0.17.12.*
 
 `WIP.md` is gitignored, so the guard never sees it — which is correct, because its CRLF is
-deliberate and recorded in its own START HERE block.
+deliberate and recorded in its own START HERE block. **`just wip-check` is what protects it
+instead**, and it exists because `just merge-pr` was destroying it — see below.
 
 It counts bytes rather than shelling out to `grep`: `grep -c $'\r'` from an agent shell returns
 the file's **line count**, not its carriage-return count.
+
+## `just wip-check` — why `merge-pr` was corrupting `WIP.md`
+
+`scripts/update_wip.py` rewrites `WIP.md` on every `just merge-pr`. Until v0.17.12 it read with
+`read_text()` and wrote with `write_text()`, both of which apply universal newlines — so `\r\n`
+became `\n` in memory and was written back as whatever the **platform** prefers.
+
+**The bug was platform-dependent, which is why it survived.** On Windows the round trip is
+invisible, because `write_text` re-translates on the way out; this repo's merges were historically
+cut from a Windows host. The first merge run from Linux converted the entire file: **0 CRLF, 4824
+lone LF**, measured straight afterwards.
+
+The fix reads bytes, picks the terminator by majority, normalises to `\n` for the substitutions
+and re-applies it on write. A naive "just read bytes" fix would still have corrupted two lines:
+both substitutions use `.*`, and in Python's `re` **a dot matches `\r`** — it excludes only `\n` —
+so on un-normalised CRLF text the replacement line comes back LF-terminated.
+
+`just wip-check` runs the script's `--self-test`, which was watched failing against the exact
+pre-fix code. It is a self-test and nothing more, deliberately: `WIP.md` is per-machine and
+untracked, so the guard has to be about the code that rewrites it, not the file's current state.
 
 ## The AUR recipes, and why `packaging/aur` is a template
 
