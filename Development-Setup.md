@@ -69,10 +69,35 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just brew-check` | Verify the Homebrew formula is still a template recording no version (offline; run by `just check`) |
 | `just brew-publish VERSION` | Render for a released tag and push to the tap at `l1a/homebrew-retch` (asks first) |
 | `just metadata-check` | Verify every channel's description and licence agrees with `packaging/metadata.toml` (offline; run by `just check`) |
+| `just text-check` | Refuse control characters and carriage returns in tracked text (offline; run by `just check`) |
 | `just github-metadata [--dry-run]` | Set the GitHub repo description and topics from `packaging/metadata.toml`, then read them back (release step 5) |
 | `just pr` | Automated Pre-PR gate — see below |
 | `just open-pr` | Runs `just pr`, then `gh pr create` if it passes — the only sanctioned way to open a PR |
 | `just merge-pr` | Squash-merge, switch to `main`, reset `WIP.md` — see below |
+
+## `just text-check` — control characters and carriage returns
+
+Added in v0.17.10. It reads the **bytes** of every tracked text file and refuses any C0 control
+character except tab and newline, plus DEL.
+
+Two defect classes, both of which this repo had already shipped:
+
+- **A lone control byte from a collapsed backslash.** A double backslash in a command handed to
+  an agent's shell arrives as a single one, so `usr\bin` becomes `usr` + 0x08. `templates/
+  justfile-common.just` carried exactly that, and `crates/sysinfo/src/win_setupapi.rs` carried a
+  worse one: the Win32 device path `\\?\acpi#…` had collapsed **twice** on the same line, into
+  `\?` + BEL + `cpi#…`. That one sits in a `///` comment on a `pub fn`, so it reached the
+  published rustdoc.
+- **A carriage return.** `.gitattributes` pins `* text=auto eol=lf`, and with that attribute set
+  **`git status` structurally cannot report a CRLF worktree** — git treats CRLF and LF as
+  equivalent, so the file reads as perfectly clean. `git ls-files --eol` is the oracle that can
+  answer (look for `i/lf w/crlf`).
+
+`WIP.md` is gitignored, so the guard never sees it — which is correct, because its CRLF is
+deliberate and recorded in its own START HERE block.
+
+It counts bytes rather than shelling out to `grep`: `grep -c $'\r'` from an agent shell returns
+the file's **line count**, not its carriage-return count.
 
 ## The AUR recipes, and why `packaging/aur` is a template
 
@@ -115,6 +140,14 @@ rendered pair disagrees, if a sentinel survived the render, or if the AUR is in 
 window. It answers its confirmation from `AUR_CONFIRM`, an interactive terminal, or piped
 input — so `AUR_CONFIRM=n just aur-publish 0.17.5` is a safe way to exercise every preflight
 check without publishing anything.
+
+`just brew-publish` confirms the same three ways, from `BREW_CONFIRM`. **Since v0.17.10 all
+three confirm variables — `PR_CONFIRM`, `AUR_CONFIRM` and `BREW_CONFIRM` — accept `y`.** Until
+then `BREW_CONFIRM` alone required the literal `yes`, and `BREW_CONFIRM=y` aborted the publish;
+in the sibling repo `etr` that happened *after* crates.io and the AUR had already published,
+leaving a partially-released version. If you ever meet that state, re-run the single leg
+(`just brew-publish <version>`) rather than the whole sequence, which would start again from
+crates.io.
 
 ### Installing locally without the AUR
 
