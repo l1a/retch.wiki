@@ -54,7 +54,7 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just install-tag VERSION` | Install a **released tag** — binary, completions and man page all *from that tag* |
 | `just install-man` | Install the man page to the XDG man directory |
 | `just install-completions` | Generate and install completions for six shells |
-| `just standard-check` | Verify the vendored install helpers still meet the shared cross-repo standard |
+| `just standard-check` | Verify the vendored install helpers still meet the shared cross-repo standard, and refuse an `@` inside a shebang recipe |
 | `just install-hooks` | Install git hooks (included in `just setup`) |
 | `just publish-check` | Verify packaging and dry-run publish for crates.io |
 | `just publish` | Publish both crates to crates.io (sysinfo first, then CLI); refuses unless `HEAD` is the tag |
@@ -112,6 +112,36 @@ instead**, and it exists because `just merge-pr` was destroying it — see below
 
 It counts bytes rather than shelling out to `grep`: `grep -c $'\r'` from an agent shell returns
 the file's **line count**, not its carriage-return count.
+
+## `@` inside a shebang recipe — refused since template v5
+
+In a **plain** recipe a leading `@` tells just not to echo the line, and just strips it. In a
+**shebang** recipe just strips nothing: the body goes to the interpreter verbatim, so the `@`
+reaches the shell, which looks for a command literally named `@/usr/bin/python3` and exits 127.
+
+```
+merge-pr: line 847: @/usr/bin/python3: No such file or directory
+error: recipe `merge-pr` failed with exit code 127
+```
+
+`scripts/gate_conformance.py` refuses that shape in **any** recipe, not just the `pr`/`open-pr`/
+`merge-pr` triad — it is a fact about a recipe's shape, not about the gate's behaviour, so it can
+land anywhere.
+
+**It exists because the trap was paid for twice**: rusticprofile `0.2.2`, and retch `v0.17.13` in
+a session where that write-up had already been read. Pointed at those two historical commits the
+guard names all four sites — rusticprofile's `pr`, `merge-pr` and `aur-publish`, and retch's
+`merge-pr` — and is clean on both repos' fixed commits.
+
+**Heredocs are skipped.** A `cat <<'MSG'` block is *data*, so a line of it starting with `@` is a
+literal `@` and not a command. Without that, the check fires on correct code — and a guard that
+fires on correct code gets deleted, taking the real rule with it. The self-test pins all four
+cases: fires on the defect, silent on a plain recipe, silent inside a heredoc, and still fires on
+a defect *after* a heredoc.
+
+**Two version numbers, deliberately.** The block marker (`# >>> COMMON (template v5)`) and each
+helper's own `TEMPLATE_VERSION` move independently, because a helper can change without the block
+changing.
 
 ## `just wip-check` — why `merge-pr` was corrupting `WIP.md`
 
@@ -629,7 +659,7 @@ Use `just install-completions`, or `python3 scripts/install_completions.py retch
 
 `scripts/install_completions.py`, `scripts/install_man.py` and `templates/justfile-common.just` are
 **meant to be vendored byte-identically** in `retch`, `rusticprofile` and `etr`. The Justfile carries
-the common recipes between `# >>> COMMON (template v4)` and `# <<< COMMON`, with project facts
+the common recipes between `# >>> COMMON (template v5)` and `# <<< COMMON`, with project facts
 (`BINS`, `MAN_PAGES`) in a `PROJECT` header above.
 
 Python rather than shell recipes is *this* repo's contribution to the standard (v0.6.16): it needs
