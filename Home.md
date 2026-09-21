@@ -72,6 +72,7 @@ cargo install retch-cli
 retch
 ```
 
-That's it — no config required. See [Getting Started](Getting-Started) for other
-install methods (AUR, Nix, source) and [Configuration & Theming](Configuration-and-Theming)
+That's it — no config required. `cargo install` installs the binary only; see
+[Getting Started](Getting-Started) for the `just` recipes that also install the man page and
+shell completions, for other install methods (AUR, COPR, Homebrew, Nix), and [Configuration & Theming](Configuration-and-Theming)
 to customize fields and colors.

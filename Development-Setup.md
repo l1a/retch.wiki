@@ -50,7 +50,7 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just clean` | Remove build artifacts |
 | `just audit` | Run `cargo audit` for known security advisories |
 | `just man` | Regenerate `docs/retch.1` from `docs/retch.1.md` via mandown |
-| `just install` | Install from this checkout: binary + man page + completions |
+| `just install` | Install from this checkout: binary + man page + completions (rebuilds the man page, so needs mandown) |
 | `just install-tag VERSION` | Install a **released tag** — binary, completions and man page all *from that tag* |
 | `just install-man` | Install the man page to the XDG man directory |
 | `just install-completions` | Generate and install completions for six shells |
@@ -70,11 +70,11 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just brew-publish VERSION` | Render for a released tag and push to the tap at `l1a/homebrew-retch` (asks first) |
 | `just metadata-check` | Verify every channel's description and licence agrees with `packaging/metadata.toml` (offline; run by `just check`) |
 | `just text-check` | Refuse control characters and carriage returns in tracked text (offline; run by `just check`) |
-| `just wip-check` | Prove `update_wip.py` round-trips `WIP.md`'s CRLF line endings (offline; run by `just check`) |
+| `just wip-check` | Prove `update_wip.py` rewrites only its marked block and round-trips `WIP.md`'s CRLF line endings (offline; run by `just check`) |
 | `just github-metadata [--dry-run]` | Set the GitHub repo description and topics from `packaging/metadata.toml`, then read them back (release step 5) |
 | `just pr` | Automated Pre-PR gate — see below |
 | `just open-pr` | Runs `just pr`, then `gh pr create` if it passes — the only sanctioned way to open a PR |
-| `just merge-pr` | Squash-merge, switch to `main`, reset `WIP.md` — see below |
+| `just merge-pr` | Squash-merge, switch to `main`, regenerate `WIP.md`'s state block — see below |
 
 ## `just text-check` — control characters and carriage returns
 
@@ -162,6 +162,22 @@ so on un-normalised CRLF text the replacement line comes back LF-terminated.
 `just wip-check` runs the script's `--self-test`, which was watched failing against the exact
 pre-fix code. It is a self-test and nothing more, deliberately: `WIP.md` is per-machine and
 untracked, so the guard has to be about the code that rewrites it, not the file's current state.
+
+### What `merge-pr` writes to `WIP.md`
+
+Since v0.17.17 `update_wip.py` owns exactly one block of `WIP.md`: the lines between
+`<!-- BEGIN merge-pr state … -->` and `<!-- END merge-pr state -->`. It regenerates that block —
+active branch, `main` HEAD, both crate versions, newest tag, date — and touches nothing else. On
+the first run it inserts the block at the top of the file; if the markers are duplicated,
+unpaired or out of order it refuses and writes nothing.
+
+Before that it rewrote the first line anywhere in the file matching `### Active Branch:` and the
+first matching `**main HEAD**:`. The file's layout had moved on to a START HERE table and then to
+newest-first dated entries, so both patterns matched **stale** entries hundreds and thousands of
+lines down, and the script still printed that it had updated the branch and HEAD. Any prose that
+quoted either string became the first match and was overwritten — which happened, and left
+`WIP.md` carrying a rule never to quote them. A block the script owns cannot be confused with
+prose or be the wrong occurrence.
 
 ## The AUR recipes, and why `packaging/aur` is a template
 
@@ -726,7 +742,9 @@ just merge-pr
 
 This squash-merges via `gh`, switches to `main`, pulls (which also fires the
 `post-merge` benchmark-upload hook — see [Running Benchmarks](#running-benchmarks)
-below), deletes the local feature branch, and resets `WIP.md` for the next session.
+below), deletes the local feature branch, and regenerates the state block at the top of `WIP.md`
+(see [below](#what-merge-pr-writes-to-wipmd)). Hand-written entries are not touched, so
+update the open-task list yourself.
 
 ## Running Benchmarks
 
