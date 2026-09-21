@@ -50,7 +50,7 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just clean` | Remove build artifacts |
 | `just audit` | Run `cargo audit` for known security advisories |
 | `just man` | Regenerate `docs/retch.1` from `docs/retch.1.md` via mandown |
-| `just install` | Install from this checkout: binary + man page + completions (rebuilds the man page, so needs mandown) |
+| `just install` | Install from this checkout: binary + committed man page + completions (no mandown needed since template v6) |
 | `just install-tag VERSION` | Install a **released tag** — binary, completions and man page all *from that tag* |
 | `just install-man` | Install the man page to the XDG man directory |
 | `just install-completions` | Generate and install completions for six shells |

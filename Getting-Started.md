@@ -119,7 +119,6 @@ tag, so the three cannot disagree. It is a bash recipe, so on Windows run it fro
 To install **the current checkout** instead — unreleased changes included:
 
 ```bash
-cargo install mandown   # `just install` rebuilds the man page, so it needs mandown
 just install
 ```
 
@@ -154,7 +153,7 @@ retch --full    # everything: theme, gamepad, weather, FUSE mounts, all sensors 
 ## Common Flags
 
 ```bash
-retch --ascii-only        # force text-only ASCII logo
+retch --ascii-logo        # force text-only ASCII logo
 retch --logo pop          # override the detected distro logo
 retch --print-logos       # list all bundled logos
 retch --list-distros      # list known distro identifiers
@@ -180,7 +179,6 @@ Also supported: `elvish`, `nushell`, `power-shell`.
 
 ```bash
 man retch            # full user manual
-tldr retch            # common usage examples (requires a tldr client, e.g. tealdeer)
 ```
 
 ## Next Steps
