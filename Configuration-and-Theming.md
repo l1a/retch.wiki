@@ -105,3 +105,21 @@ separator_color = "bright_black"
 
 Color values accept standard terminal color names (`red`, `bright_cyan`, ...) or hex
 triplets (`#RRGGBB`).
+
+### Turning colour off (and on)
+
+Colour is controlled by `--color <WHEN>` (since v0.18.0):
+
+| `WHEN` | Behaviour |
+|---|---|
+| `auto` (default) | Colour only when stdout is a terminal **and** `NO_COLOR` is unset or empty. Piped or redirected output is plain text. |
+| `always` | Always colour, even in a pipe or with `NO_COLOR` set — e.g. `retch --color always \| less -R`. |
+| `never` | Never colour. |
+
+`NO_COLOR` follows [no-color.org](https://no-color.org): any non-empty value turns colour
+off under `auto`; `NO_COLOR=` (empty) does not.
+
+With colour off, the ASCII logo is printed without colour and a Chafa logo falls back to
+the ASCII one (Chafa art is drawn with colour). Kitty, iTerm2 and Sixel image logos are
+pictures rather than coloured text, so they still appear. Before v0.18.0 retch coloured
+its output even when piped, so scripts had to strip ANSI escapes themselves.
