@@ -849,6 +849,15 @@ completed. The chain was load-bearing, so it could not simply be deleted; what r
   workflow with several results (give each step a distinct `name`);
 - each step uses `auto-push: false`, and one `git push` follows, so five appends become one
   commit rather than five races with ourselves;
+- **every step also sets `skip-fetch-gh-pages: true`, and one explicit `git fetch` runs before
+  them.** This is not an optimisation — without it the job cannot work. The action begins each
+  invocation with `git fetch origin gh-pages:gh-pages`, and under `auto-push: false` the first
+  step leaves the local branch a commit ahead of origin, so the *second* step's fetch is a
+  non-fast-forward and the job dies with `! [rejected] gh-pages -> gh-pages`. That is how run
+  `35767546659` failed. The input gates only the fetch: `git switch gh-pages` still runs, so
+  the action still writes to the right branch — which is why the explicit fetch is needed too,
+  to create the local branch it switches to. All five steps skip it, not "all but the first",
+  because each is guarded on its own artifact and which one runs first is not fixed;
 - a **`concurrency:` group** was added, which fixes something the chain never covered: `needs:`
   orders jobs *within* a run, so two merges in quick succession previously started two runs
   that both published.
