@@ -71,6 +71,7 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just metadata-check` | Verify every channel's description and licence agrees with `packaging/metadata.toml` (offline; run by `just check`) |
 | `just text-check` | Refuse control characters and carriage returns in tracked text (offline; run by `just check`) |
 | `just wip-check` | Prove `update_wip.py` rewrites only its marked block, and that `WIP.md` is still LF (offline; run by `just check`) |
+| `just bench-check` | Prove the benchmark result parser reads every source and refuses a partial result (offline; run by `just check`) |
 | `just github-metadata [--dry-run]` | Set the GitHub repo description and topics from `packaging/metadata.toml`, then read them back (release step 5) |
 | `just pr` | Automated Pre-PR gate — see below |
 | `just open-pr` | Runs `just pr`, then `gh pr create` if it passes — the only sanctioned way to open a PR |
@@ -785,6 +786,16 @@ update the open-task list yourself.
   ```
   This requires `hyperfine` and `gh` (GitHub CLI) to be authenticated. It is also run automatically after merging into `main` if you have run `just setup`. On Windows, run from Git Bash; native cmd/PowerShell are not supported for this recipe.
 
+  **Use `--dry-run` to exercise it without publishing**, which is also how to check it still
+  works after touching it:
+  ```bash
+  just bench-upload --no-build --dry-run
+  ```
+  It clones gh-pages, appends this run, stages it and prints the diff that *would* land, then
+  returns before the commit and push. Added in v0.18.2, because until then the script pushed
+  unconditionally — so there was no way to test it except in production, and the `post-merge`
+  hook runs it after every merge.
+
   **A local upload used to rewrite the whole of `dev/bench/data.js`** — the gh-pages commit
   showed `1 insertion / ~22k deletions`, and the next CI run showed the inverse. That was
   cosmetic (the dashboard parses either form) but it buried each upload's one real change in a
@@ -793,3 +804,30 @@ update the open-task list yourself.
   matter — `indent=2`, `ensure_ascii=False` (JavaScript does not escape non-ASCII and Python's
   default does), and **no trailing newline**. Verify by round-tripping a CI-written `data.js`
   and comparing sha256; three of the four plausible combinations do not reproduce it.
+
+### What CI publishes, and the three months it silently did not
+
+The dashboard carries two independent kinds of series, from two different producers:
+
+- **criterion micro-benchmarks** (`SystemInfo__collect`, `display__parse_*`, …) — written by
+  the CI workflow via `cargo bench` and `scripts/parse_criterion.py`.
+- **`CLI execution - …` timings** — six series comparing retch against fastfetch in three
+  modes, written by `scripts/upload_local_bench.py` from real hardware.
+
+**Between 2026-06-24 and v0.18.2 the CI half of the CLI timings was silently discarded.** The
+workflow was changed to write `hyperfine_{default,short,long}.json` while `parse_criterion.py`
+went on opening a hardcoded `hyperfine_result.json` that nothing produced. It warned to stderr
+and exited 0, criterion alone kept the step green, and the loss was visible only by counting
+series in the published `data.js` — where all five CI suites held none.
+
+Three things now prevent a recurrence, and `just bench-check` enforces them:
+
+- the parser **globs** `hyperfine_*.json` rather than naming one file;
+- a source that is expected and absent is an **error**, not a warning;
+- its self-test **reads `benchmark.yml`** and fails if the workflow writes a filename the glob
+  does not match — the coupling whose absence let the two drift in the first place.
+
+**The series names are an API.** `github-action-benchmark` keys each chart series by its label
+string, so renaming one does not rename a series — it starts a new one and orphans the old
+one's history. `scripts/bench_labels.py` is the single place they are produced, shared by both
+producers, and pins all six.
