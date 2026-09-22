@@ -831,3 +831,35 @@ Three things now prevent a recurrence, and `just bench-check` enforces them:
 string, so renaming one does not rename a series — it starts a new one and orphans the old
 one's history. `scripts/bench_labels.py` is the single place they are produced, shared by both
 producers, and pins all six.
+
+### How the workflow is shaped, and why
+
+The five platform jobs run **in parallel** and hand their results to a single `publish` job.
+That shape is not cosmetic — it is forced by the fact that every publish writes the *same*
+`dev/bench/data.js` on the *same* branch.
+
+Until v0.18.3 the five jobs were instead a **five-deep `needs:` chain**, which serialised the
+writes by serialising everything. Measured on run `35745177092`: **39.1 min of wall clock**
+against a **579 s** longest job, with each job starting 3–10 s after the previous one
+completed. The chain was load-bearing, so it could not simply be deleted; what replaced it:
+
+- the five jobs now end at `actions/upload-artifact` and publish nothing;
+- one `publish` job downloads all five artifacts and runs `github-action-benchmark` **once per
+  suite, as sequential steps of a single job** — which is the action's documented pattern for a
+  workflow with several results (give each step a distinct `name`);
+- each step uses `auto-push: false`, and one `git push` follows, so five appends become one
+  commit rather than five races with ourselves;
+- a **`concurrency:` group** was added, which fixes something the chain never covered: `needs:`
+  orders jobs *within* a run, so two merges in quick succession previously started two runs
+  that both published.
+
+**A failed platform still costs only its own series.** `publish` runs on `!cancelled()` rather
+than requiring all five, and each step is guarded on *its own artifact* existing
+(`hashFiles(...) != ''`). Without that, making `publish` depend on all five would have turned
+one flaky Windows runner into a total loss of that run's results.
+
+**Note for anyone changing this file: a PR cannot test it.** The workflow triggers on push to
+`main`, so the first run after a merge is the test. Verify structurally before merging — parse
+the YAML and compare against `main`'s — and remember the fallback is reverting the workflow,
+since `data.js` is append-only per suite and a failed publish loses that run's points rather
+than any history.
