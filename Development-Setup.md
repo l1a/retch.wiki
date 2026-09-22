@@ -70,7 +70,7 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just brew-publish VERSION` | Render for a released tag and push to the tap at `l1a/homebrew-retch` (asks first) |
 | `just metadata-check` | Verify every channel's description and licence agrees with `packaging/metadata.toml` (offline; run by `just check`) |
 | `just text-check` | Refuse control characters and carriage returns in tracked text (offline; run by `just check`) |
-| `just wip-check` | Prove `update_wip.py` rewrites only its marked block and round-trips `WIP.md`'s CRLF line endings (offline; run by `just check`) |
+| `just wip-check` | Prove `update_wip.py` rewrites only its marked block, and that `WIP.md` is still LF (offline; run by `just check`) |
 | `just github-metadata [--dry-run]` | Set the GitHub repo description and topics from `packaging/metadata.toml`, then read them back (release step 5) |
 | `just pr` | Automated Pre-PR gate — see below |
 | `just open-pr` | Runs `just pr`, then `gh pr create` if it passes — the only sanctioned way to open a PR |
@@ -106,9 +106,14 @@ Two defect classes, both of which this repo had already shipped:
   *v0.17.10 stated this as "`git status` structurally cannot report it", which is wrong; the real
   mechanism is narrower and worse. Corrected in v0.17.12.*
 
-`WIP.md` is gitignored, so the guard never sees it — which is correct, because its CRLF is
-deliberate and recorded in its own START HERE block. **`just wip-check` is what protects it
-instead**, and it exists because `just merge-pr` was destroying it — see below.
+`WIP.md` is gitignored, so `.gitattributes` never applies to it and this guard — which walks
+`git ls-files` — structurally cannot see it. That is a *limitation*, not an exemption: since
+v0.18.1 `WIP.md` is LF like the rest of the tree. **`just wip-check` is what covers it
+instead** — see below.
+
+*Until v0.18.1 `WIP.md` was deliberately CRLF, and this page said so. A survey of retch, `etr`
+and `rusticprofile` found it was the only CRLF file in any of them, so it was the outlier
+rather than the standard; LF is the base model here.*
 
 It counts bytes rather than shelling out to `grep`: `grep -c $'\r'` from an agent shell returns
 the file's **line count**, not its carriage-return count.
@@ -159,9 +164,23 @@ and re-applies it on write. A naive "just read bytes" fix would still have corru
 both substitutions use `.*`, and in Python's `re` **a dot matches `\r`** — it excludes only `\n` —
 so on un-normalised CRLF text the replacement line comes back LF-terminated.
 
-`just wip-check` runs the script's `--self-test`, which was watched failing against the exact
-pre-fix code. It is a self-test and nothing more, deliberately: `WIP.md` is per-machine and
-untracked, so the guard has to be about the code that rewrites it, not the file's current state.
+`just wip-check` has two halves, and both are needed.
+
+- **`--self-test`** is about the **code**: that it owns only its marked block, and that it
+  round-trips CRLF *and* LF. It was watched failing against the exact pre-fix code.
+- **`--check-endings`** (v0.18.1) is about the **file** as it stands on this machine: it fails
+  if `WIP.md` has acquired a carriage return. This half exists because the terminator detection
+  above *preserves* whatever it finds — so a CRLF copy, from an editor on a Windows host, would
+  be re-entrenched by the next merge rather than corrected. An absent or newline-free `WIP.md`
+  passes: the file is per-machine and untracked, so a fresh clone has none, and a guard that
+  fires on no evidence is a guard that gets deleted.
+
+If it fails, repair the file **in place** — never via a temp file in `/tmp`, which would carry
+`user_tmp_t` into this Syncthing folder and wedge the whole share (the `#203` incident):
+
+```bash
+python3 -c "from pathlib import Path; p=Path('WIP.md'); p.write_bytes(p.read_bytes().replace(bytes([13,10]), bytes([10])))"
+```
 
 ### What `merge-pr` writes to `WIP.md`
 
