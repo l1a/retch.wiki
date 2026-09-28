@@ -14,7 +14,7 @@ needs them**.
 Slow queries (GPU, package counts, IP resolution, active network interface detection,
 motherboard/BIOS, displays, audio, Wi-Fi, Bluetooth, UI theme/fonts, camera, gamepad)
 run concurrently using `std::thread::scope` rather than sequentially. This is the
-difference between `retch`'s ~200ms standard-mode runtime and multi-second runtimes if
+difference between `retch`'s tens-of-milliseconds standard-mode runtime and multi-second runtimes if
 each probe ran one after another. The fetch orchestration lives in
 `crates/sysinfo/src/fetch.rs`.
 
@@ -27,7 +27,7 @@ escalate, except the temperature view (see below).
 | Mode | Flag | Typical runtime | Purpose |
 |---|---|---|---|
 | Short | `--short` | <100ms | Hardware snapshot — fastest, scriptable |
-| Standard | *(none)* | ~200ms | Daily-use system overview |
+| Standard | *(none)* | <50ms | Daily-use system overview |
 | Long | `--long` | ~500ms | Diagnostics — consolidated thermals, network detail, firmware |
 | Full | `--full` | ~5s+ | Everything, including slow and cosmetic fields |
 
@@ -38,11 +38,12 @@ Fields: `host`, `os`, `kernel`, `cpu`, `gpu`, `memory`, `disk`, `net`.
 ### Standard (no flag)
 Full system overview suitable for daily use. No slow fields, no sensors, no cosmetic
 fields. BIOS moves to `--long` (firmware detail, not needed at a glance); gamepad
-moves to `--full` (cosmetic/slow).
+moves to `--full` (cosmetic/slow). CPU usage moves to `--long` (v0.19.0): on Linux and
+macOS it needs two samples at least 200 ms apart, which was ~80% of this mode's runtime.
 
 ### `--long`
 Standard plus diagnostics — aimed at understanding system health and network
-configuration. Adds `bios`, consolidated `temp`, `domain`, `public-ip`, `wifi`,
+configuration. Adds `cpu-usage`, `bios`, consolidated `temp`, `domain`, `public-ip`, `wifi`,
 `bluetooth`, `battery`, `shell`, `editor`, `terminal`, `terminal-size`, `desktop`,
 `wm`, `dns`, `users`, `packages`, `locale`, `init`, `chassis`, `bootmgr`.
 

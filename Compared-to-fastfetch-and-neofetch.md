@@ -3,10 +3,13 @@
 ## fastfetch
 
 [fastfetch](https://github.com/fastfetch-cli/fastfetch) is the direct performance
-benchmark for `retch` — mature, C-based, and extremely fast. `retch` targets and beats
-its runtime (see [Continuous Performance Benchmarks](https://l1a.github.io/retch/dev/bench/))
-via a concurrent, Rust-based fetch pipeline (see [How It Works](How-It-Works)), while
-adding a few things fastfetch doesn't do:
+benchmark for `retch` — mature, C-based, and extremely fast. `retch` aims to beat its
+runtime (see [Continuous Performance Benchmarks](https://l1a.github.io/retch/dev/bench/))
+via a concurrent, Rust-based fetch pipeline (see [How It Works](How-It-Works)). **It does
+not yet:** since v0.19.0 the comparison is field-for-field, and fastfetch is faster in
+every mode on the machines measured so far — see
+[Real-hardware benchmarks](#real-hardware-benchmarks). What retch adds that fastfetch
+doesn't do:
 
 - Native EDID display parsing (monitor vendor/model, refresh rate, preferred resolution)
   rather than relying on external tools
@@ -14,7 +17,7 @@ adding a few things fastfetch doesn't do:
   [Keyboard and mouse classification](#keyboard-and-mouse-classification) below, where
   fastfetch reports a mouse as a keyboard and vice versa on common wireless hardware
 - A dedicated `--full` mode with weather, FUSE-mount-aware disk detection, and full
-  per-sensor temperature readings, layered on top of faster default modes
+  per-sensor temperature readings, layered on top of lighter default modes
 - A TOML config engine with CLI-flag/config-file merge logic and `--generate-config` /
   `--write-config` / `--merge-config` helpers
 
@@ -162,10 +165,19 @@ reproducible rather than runner-dependent.
 
 - Best-of-N warm runs via [`hyperfine`](https://github.com/sharkdp/hyperfine);
   `just bench-compare` in the repo automates the pairwise comparison.
-- Modes compared like-for-like:
-  - `retch --short` vs `fastfetch -c none`
-  - `retch` (standard) vs `fastfetch` (default)
-  - `retch --long` vs `fastfetch -c all`
+- **Since v0.19.0 each mode is matched field for field**: `retch [--<mode>]` against
+  `fastfetch -c benches/fastfetch/<mode>.jsonc`, a config generated from retch's own field
+  table (`src/fields.rs`) by `scripts/fastfetch_configs.py`, for all four modes. fastfetch's
+  network timeouts are set to retch's (2 s public IP, 4 s weather); its sampling waits keep
+  fastfetch's defaults, because that is a real design difference being measured. `domain`,
+  `domain-search`, `arch` and `cpu-freq` have no fastfetch equivalent; each config lists
+  them as unmatched.
+- **Before v0.19.0 the pairs were NOT like for like**, although this page said they were:
+  `retch --short` vs `fastfetch -c none`, `retch` vs `fastfetch`, `retch --long` vs
+  `fastfetch -c all`. `-c none` means "load no config" (fastfetch's built-in 20-module
+  default), plain `fastfetch` loads the *user's own* config when one exists, and `-c all`
+  runs every module. None of those is the set of fields retch shows, so the older tables
+  below compare different workloads. They are kept as history, not as a current claim.
 - No FUSE vaults mounted during the run (unmount cryfs/EncFS first — see `NOTES.md` §9);
   same terminal and shell for both tools.
 
@@ -174,7 +186,34 @@ reproducible rather than runner-dependent.
 Median wall-clock time (lower is better); the **Faster** column names the quicker tool and
 by how much. One block per physical machine.
 
+#### AMD Ryzen AI MAX+ 395 — Fedora Linux 44, x86_64 (matched configs)
+
+Measured September 2026 · hyperfine · fastfetch 2.69.0 · retch v0.19.0 · the matched
+per-mode configs described above.
+
+| Mode | retch | fastfetch | Faster |
+|------|-------|-----------|--------|
+| short   | 3.6 ms  | 2.5 ms  | fastfetch, 1.4× |
+| default | 35 ms   | 12 ms   | fastfetch, 2.9× |
+| long    | 383 ms  | 275 ms  | fastfetch, 1.4× |
+| full    | 1.12 s  | 0.38 s  | fastfetch, 2.9× |
+
+**fastfetch is faster in every mode once both tools show the same fields.** Every
+"retch is faster" figure before this came from comparing different workloads (see
+Methodology). The project treats this as a blocking issue, tracked in `NOTES.md` §5.
+
+- **v0.19.0 moved `cpu-usage` to `--long`.** On Linux and macOS it needs two samples at
+  least 200 ms apart, and that wait was ~80% of the default mode: default fell from 271 to
+  35 ms on this machine.
+- **In a fresh `fedora:latest` container on the same laptop** the default mode is level
+  (6.3 vs 6.1 ms), with short 3.6 vs 2.3 ms, long 347 vs 331 ms and full 1.08 vs 0.87 s. So
+  the remaining default-mode gap on bare metal is in probes that find real devices there.
+- macOS and Windows have not been measured with the matched configs yet.
+
 #### AMD Ryzen AI MAX+ 395 — Windows 11 Pro (build 26200), x86_64
+
+> **Old methodology.** These tables pair retch with fastfetch's built-in default and
+> `-c all`, not with the same fields. See Methodology above before quoting them.
 
 Re-measured September 2026 · hyperfine with `-N` (no intermediate shell), 15–20 runs after
 warmup, **medians** · fastfetch 2.65.2 · retch v0.17.6. The July 2026 figures for v0.3.50 are
@@ -188,7 +227,7 @@ should not be quoted as current.
 | long (`--long` vs `-c all`)    | 424 ms | 1488 ms | **retch, 3.5×** |
 | full (`--full` vs `-c all`)    | 1314 ms | 1468 ms | **retch, 1.1×** |
 
-**retch is faster than fastfetch in every Windows mode.** `--full` was the last one behind,
+**Under those (unmatched) pairs, retch was faster in every Windows mode.** `--full` was the last one behind,
 and by much more than the v0.13.2 version of this table said: it read 1445 ms against
 1334 ms (1.08×), but re-measured before v0.17.6 it was **3226 ms against 1732 ms (1.86×)**,
 and `--long` had drifted from 286 ms to ~900 ms. Two probes were responsible:
@@ -289,6 +328,10 @@ because it overlaps other probes.
 Measured July 2026 · hyperfine, 10 runs after 3 warmup runs · fastfetch 2.65.2 · retch
 v0.4.3 · no FUSE vaults mounted · `just bench-compare`.
 
+> **Old methodology** (see above): fastfetch here ran its built-in default and `-c all`,
+> not the fields retch shows, so this block is not a like-for-like comparison. The matched
+> Linux figures are in the first block of this section.
+
 | Mode | retch | fastfetch | Faster |
 |------|-------|-----------|--------|
 | short (`--short` vs `-c none`) | 9.5 ms | 16.7 ms | **retch, 1.8×** |
@@ -299,7 +342,7 @@ On Linux — retch's primary target — the concurrent, scoped-thread Rust pipel
 than fastfetch in **every mode**, including `--short`. This is the mirror image of the
 Windows machine above, where a fixed process-startup margin still leaves `--short` behind;
 here retch leads from the smallest invocation on up. Both figures are each tool's own
-default invocation (like-for-like per the methodology above): fastfetch's default and
+default invocation (**not** like for like; see the note above): fastfetch's default and
 `-c all` runs both land near ~1.1 s on this machine — a stable, reproducible cost (σ ≈
 10 ms), driven substantially by the package-manager enumeration its default config performs
 on Fedora — while retch keeps standard mode around ~350 ms and full `--long` diagnostics

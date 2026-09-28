@@ -71,7 +71,8 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just metadata-check` | Verify every channel's description and licence agrees with `packaging/metadata.toml` (offline; run by `just check`) |
 | `just text-check` | Refuse control characters and carriage returns in tracked text (offline; run by `just check`) |
 | `just wip-check` | Prove `update_wip.py` rewrites only its marked block, and that `WIP.md` is still LF (offline; run by `just check`) |
-| `just bench-check` | Prove the benchmark result parser reads every source and refuses a partial result (offline; run by `just check`) |
+| `just bench-check` | Prove the benchmark result parser reads every source and refuses a partial result, and that the fastfetch configs still match `src/fields.rs` (offline; run by `just check`) |
+| `just fastfetch-configs` | Regenerate `benches/fastfetch/*.jsonc` from `src/fields.rs`; run after moving a field between modes |
 | `just github-metadata [--dry-run]` | Set the GitHub repo description and topics from `packaging/metadata.toml`, then read them back (release step 5) |
 | `just pr` | Automated Pre-PR gate — see below |
 | `just open-pr` | Runs `just pr`, then `gh pr create` if it passes — the only sanctioned way to open a PR |
@@ -776,10 +777,17 @@ update the open-task list yourself.
   ```bash
   just bench-cli
   ```
-- Compare retch against other fetchers (e.g. `fastfetch`, `neofetch`):
+- Compare retch against fastfetch in all four modes:
   ```bash
   just bench-compare
   ```
+  The pairs are defined once, in `scripts/cli_bench.py`, and CI and `just bench-upload` run
+  the same ones. fastfetch always runs `benches/fastfetch/<mode>.jsonc`, **never your own
+  fastfetch config**. Before v0.19.0 plain `fastfetch` loaded the developer's config, and
+  every local "retch is faster" came from that. The configs are generated from
+  `src/fields.rs` by `scripts/fastfetch_configs.py`, so **after moving a field between
+  modes, run `just fastfetch-configs`**; `just check` fails until you do. A PR touching any
+  of this, or `src/fields.rs`, runs the five CI benchmark jobs without publishing.
 - Upload local benchmark results to the gh-pages performance dashboard:
   ```bash
   just bench-upload
@@ -811,8 +819,12 @@ The dashboard carries two independent kinds of series, from two different produc
 
 - **criterion micro-benchmarks** (`SystemInfo__collect`, `display__parse_*`, …) — written by
   the CI workflow via `cargo bench` and `scripts/parse_criterion.py`.
-- **`CLI execution - …` timings** — six series comparing retch against fastfetch in three
-  modes, written by `scripts/upload_local_bench.py` from real hardware.
+- **`CLI execution - …` timings** — eight series comparing retch against fastfetch in all
+  four modes, written by the CI workflow and by `scripts/upload_local_bench.py` from real
+  hardware. v0.19.0 replaced the old `fastfetch`, `fastfetch -c none` and `fastfetch -c all`
+  series with `fastfetch (short|default|long|full)`, deliberately: the old ones measured a
+  different workload, and keeping their names would have spliced two workloads into one
+  line. `retch --full` is new; the other retch series keep their names.
 
 **Between 2026-06-24 and v0.18.2 the CI half of the CLI timings was silently discarded.** The
 workflow was changed to write `hyperfine_{default,short,long}.json` while `parse_criterion.py`
@@ -830,7 +842,7 @@ Three things now prevent a recurrence, and `just bench-check` enforces them:
 **The series names are an API.** `github-action-benchmark` keys each chart series by its label
 string, so renaming one does not rename a series — it starts a new one and orphans the old
 one's history. `scripts/bench_labels.py` is the single place they are produced, shared by both
-producers, and pins all six.
+producers, and pins all eight.
 
 ### How the workflow is shaped, and why
 

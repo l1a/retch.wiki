@@ -145,8 +145,8 @@ breakdown):
 
 ```bash
 retch --short   # hardware snapshot: OS, CPU, GPU, Memory, Disk — <100ms
-retch           # standard: daily-use system overview — ~200ms
-retch --long    # diagnostics: firmware, thermals, shell, network, battery — ~500ms
+retch           # standard: daily-use system overview — <50ms
+retch --long    # diagnostics: CPU usage, firmware, thermals, shell, network, battery — ~500ms
 retch --full    # everything: theme, gamepad, weather, FUSE mounts, all sensors — ~5s+
 ```
 
