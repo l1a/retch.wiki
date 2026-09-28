@@ -25,7 +25,7 @@ retch --merge-config       # add any missing keys (as comments) to an existing c
 | `show_logo` | boolean | `true` | Show the distro logo. Automatically suppressed when stdout isn't a terminal (e.g. piped or redirected), regardless of this setting. |
 | `ascii_only` | boolean | `false` | Force text-only ASCII logo, even when graphical protocols (Kitty/iTerm2/Sixel) are supported. |
 | `logo` | string | detected distro | Override the auto-detected logo. Supported: `arch`, `debian`, `fedora`, `nixos`, `ubuntu`, `pop`, `manjaro`, `endeavouros`, `opensuse`, `mx`, `linuxmint`, `kali`, `zorin`, `garuda`, `macos`, `windows` (falls back to Tux for unknown values). |
-| `weather_location` | string | auto-detected via IP | City name, US ZIP code, or `"lat,lon"`. Equivalent to `--weather-location`. |
+| `weather_location` | string | auto-detected via IP | City name, US ZIP code, airport code, `"lat,lon"` or `"~landmark"`; shown as written. Equivalent to `--weather-location`. |
 | `weather_unit` | string | `"fahrenheit"` | `"fahrenheit"` or `"celsius"`. Equivalent to `--weather-unit`. |
 | `fields` | array of strings | all fields | Which fields to display. This is a **membership test only** — it selects fields, it does **not** reorder output. Display order is fixed by retch. See [Fields](#fields) below. |
 
