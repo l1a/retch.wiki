@@ -39,7 +39,9 @@ Fields: `host`, `os`, `kernel`, `cpu`, `gpu`, `memory`, `disk`, `net`.
 Full system overview suitable for daily use. No slow fields, no sensors, no cosmetic
 fields. BIOS moves to `--long` (firmware detail, not needed at a glance); gamepad
 moves to `--full` (cosmetic/slow). CPU usage moves to `--long` (v0.19.0): on Linux and
-macOS it needs two samples at least 200 ms apart, which was ~80% of this mode's runtime.
+macOS it needs two samples at least 200 ms apart, which was ~80% of this mode's runtime. In
+`--long` the first sample is taken before the concurrent probes, so the interval overlaps them
+rather than adding to them (v0.19.2), and retch subtracts its own CPU time from the figure.
 
 ### `--long`
 Standard plus diagnostics — aimed at understanding system health and network
