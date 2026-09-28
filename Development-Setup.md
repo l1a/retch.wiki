@@ -833,6 +833,18 @@ The dashboard carries two independent kinds of series, from two different produc
   different workload, and keeping their names would have spliced two workloads into one
   line. `retch --full` is new; the other retch series keep their names.
 
+**Since v0.20.7 the dashboard is plotted by version, and the old history is archived.**
+The page at [dev/bench](https://l1a.github.io/retch/dev/bench/) is our own
+(`benches/dashboard/`, published with `just bench-page`, asks first): it labels points by the
+retch version that `scripts/bench_meta.py` stamps into each CLI point's `extra`, and charts
+**retch time ÷ fastfetch time per mode from the same run** (below 1.0 means retch is faster)
+next to absolute times. The ratio cancels CI runner speed, which on its own moved macOS's
+retch default between 334 and 2596 ms. Local points also carry `AC` or `battery` (drawn as a
+triangle): on a laptop the power state moved `--short` by about the size of the gap to
+fastfetch. Everything recorded before the restart is frozen at
+[dev/bench/archive](https://l1a.github.io/retch/dev/bench/archive/), behind a note on what
+in it is comparable. Each suite keeps 200 runs; the cap deletes older entries from `data.js`.
+
 **Between 2026-06-24 and v0.18.2 the CI half of the CLI timings was silently discarded.** The
 workflow was changed to write `hyperfine_{default,short,long}.json` while `parse_criterion.py`
 went on opening a hardcoded `hyperfine_result.json` that nothing produced. It warned to stderr
