@@ -5,11 +5,11 @@
 [fastfetch](https://github.com/fastfetch-cli/fastfetch) is the direct performance
 benchmark for `retch` — mature, C-based, and extremely fast. `retch` aims to beat its
 runtime (see [Continuous Performance Benchmarks](https://l1a.github.io/retch/dev/bench/))
-via a concurrent, Rust-based fetch pipeline (see [How It Works](How-It-Works)). **It does
-not yet:** since v0.19.0 the comparison is field-for-field, and fastfetch is faster in
-every mode on the machines measured so far — see
-[Real-hardware benchmarks](#real-hardware-benchmarks). What retch adds that fastfetch
-doesn't do:
+via a concurrent, Rust-based fetch pipeline (see [How It Works](How-It-Works)). Compared
+field for field since v0.19.0: as of v0.20.5 retch is about **2x faster in the default mode
+and `--long`**, within ~0.3 ms in `--short`, and slower in `--full`, where weather is fetched
+over HTTPS — see [Real-hardware benchmarks](#real-hardware-benchmarks). What retch adds that
+fastfetch doesn't do:
 
 - Native EDID display parsing (monitor vendor/model, refresh rate, preferred resolution)
   rather than relying on external tools
@@ -188,8 +188,32 @@ by how much. One block per physical machine.
 
 #### AMD Ryzen AI MAX+ 395 — Fedora Linux 44, x86_64 (matched configs)
 
-Measured September 2026 · hyperfine · fastfetch 2.69.0 · retch v0.19.0 · the matched
+**Current: retch v0.20.5** · 28 September 2026 · hyperfine medians (40 runs short/default,
+20 long, 12 full) · fastfetch 2.68.1 · on battery, `powersave` governor · the matched
 per-mode configs described above.
+
+| Mode | retch | fastfetch | Faster |
+|------|-------|-----------|--------|
+| short   | 2.88 ms | 2.57 ms  | fastfetch, 1.12× |
+| default | 7.26 ms | 14.54 ms | **retch, 2.00×** |
+| long    | 232 ms  | 514 ms   | **retch, 2.22×** |
+| full    | 642 ms  | 523 ms   | fastfetch, 1.23× |
+
+What changed between v0.19.0 (below) and v0.20.5, each change measured before and after
+in one sitting and explained in `NOTES.md`:
+
+- `cpu-usage` waits only for what remains of its 200 ms sampling interval after the other
+  probes, not a fixed 200 ms after them (`--long` 404 → 218 ms). The minimum interval is
+  now `--long`'s floor on Linux and macOS.
+- Weather is one HTTPS request to wttr.in instead of two in sequence (weather 845 → 564 ms).
+  fastfetch uses the same service over plain HTTP (~360 ms); that TLS handshake is most of
+  the remaining `--full` gap.
+- The CPU core string, the interface list and the CPU name moved off the serial path, and
+  probes start before the serial setup so thread wake-up overlaps it (`--short` ~4.0 →
+  ~2.8 ms). `--short` differs from fastfetch by a few tenths of a millisecond, and which
+  one leads varies between sittings and with AC vs battery.
+
+**v0.19.0** (the first matched run, kept for comparison) · fastfetch 2.69.0:
 
 | Mode | retch | fastfetch | Faster |
 |------|-------|-----------|--------|
@@ -198,9 +222,9 @@ per-mode configs described above.
 | long    | 383 ms  | 275 ms  | fastfetch, 1.4× |
 | full    | 1.12 s  | 0.38 s  | fastfetch, 2.9× |
 
-**fastfetch is faster in every mode once both tools show the same fields.** Every
-"retch is faster" figure before this came from comparing different workloads (see
-Methodology). The project treats this as a blocking issue, tracked in `NOTES.md` §5.
+At v0.19.0 **fastfetch was faster in every mode once both tools showed the same fields.**
+Every "retch is faster" figure before that came from comparing different workloads (see
+Methodology).
 
 - **v0.19.0 moved `cpu-usage` to `--long`.** On Linux and macOS it needs two samples at
   least 200 ms apart, and that wait was ~80% of the default mode: default fell from 271 to
