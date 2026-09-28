@@ -777,6 +777,13 @@ update the open-task list yourself.
   ```bash
   just bench-cli
   ```
+- See where one run spends its time — each probe's start offset and duration, on stderr:
+  ```bash
+  RETCH_TIMING=1 ./target/release/retch --long >/dev/null
+  ```
+  Use this *while retch is slow*. A cost can be intermittent: in September 2026 four fields
+  measured ~50 ms each and, ninety minutes later on the same binary, ~1.5 ms. A sweep of
+  `--fields` differences cannot see a slow serial section; start offsets can.
 - Compare retch against fastfetch in all four modes:
   ```bash
   just bench-compare

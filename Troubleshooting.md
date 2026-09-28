@@ -129,6 +129,17 @@ be skewed by slow `statvfs` calls on those mounts. Standard, `--short`, and `--l
 modes already skip `fuse.*` mounts to avoid this; only `--full` mode probes them.
 Unmount FUSE volumes before benchmarking, or discount runs where they're mounted.
 
+To see where the time actually goes, run it with `RETCH_TIMING` set:
+
+```bash
+RETCH_TIMING=1 retch --long >/dev/null
+```
+
+Each probe prints one line to stderr with its start offset and duration. Probes that start
+at about the same offset ran concurrently; one that starts after another has finished ran
+serially and added its full duration to the run. Capture this while it is slow — the same
+machine can be fast a few minutes later.
+
 ## Windows: the same adapter appears twice in `Net`, with identical RX/TX
 
 **Fixed in v0.11.1.** If you are on v0.11.0 or earlier, this is what you were seeing.
