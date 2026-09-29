@@ -486,14 +486,19 @@ A tag-triggered rebuild fired on the first two rows and rebuilt the version COPR
 so the only event that meant "there is something new" was the commit on the third row.
 
 Row three no longer exists. `.copr/Makefile` renders the version from `Cargo.toml`, so at the
-moment `vX` is pushed the tree *is* what `vX` names — the tag is the event. Two guards keep
+moment `vX` is pushed the tree *is* what `vX` names — the tag is the event. Three guards keep
 that honest:
 
 * the workflow **refuses to build unless `Cargo.toml` equals the tag**, so a rebuild while
   `main` is ahead of the last release cannot publish an unreleased NEVRA; and
 * `buildscm --commit <tag>` builds that exact committish, rather than `build-package`'s
   stored `main`. That also closes a race the old trigger had: a merge landing in the minute
-  after a tag push would otherwise make COPR clone a tree ahead of the release.
+  after a tag push would otherwise make COPR clone a tree ahead of the release; and
+* **missing COPR secrets fail the run on `l1a/retch`** (since v0.20.9). Only a fork, which
+  is not supposed to have them, skips with a notice. Before, the skip fired here too, so a
+  lost secret would have shown a green run that rebuilt nothing. `copr_check.py --self-test`
+  runs the real step to hold both halves, and `packaging.yml` runs it for any PR touching
+  `copr.yml`.
 
 The paths filter is gone with the packaging commit. A push to `main` touching
 `packaging/copr/**` now means someone edited the template, which the PR-triggered `copr` job
