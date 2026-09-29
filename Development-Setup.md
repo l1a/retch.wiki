@@ -789,7 +789,8 @@ update the open-task list yourself.
   just bench-compare
   ```
   The pairs are defined once, in `scripts/cli_bench.py`, and CI and `just bench-upload` run
-  the same ones. fastfetch always runs `benches/fastfetch/<mode>.jsonc`, **never your own
+  the same ones, default mode first, then short, long and full (`RUN_ORDER`; whichever runs
+  first lands on a cold runner, so it is kept the same as before v0.19.0). fastfetch always runs `benches/fastfetch/<mode>.jsonc`, **never your own
   fastfetch config**. Before v0.19.0 plain `fastfetch` loaded the developer's config, and
   every local "retch is faster" came from that. The configs are generated from
   `src/fields.rs` by `scripts/fastfetch_configs.py`, so **after moving a field between
