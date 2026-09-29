@@ -23,63 +23,23 @@ measured with the matched configs yet. What retch adds that fastfetch doesn't do
 
 ### Field coverage
 
-**Every field-level gap with fastfetch is closed, on Linux, macOS and Windows.** The
-subsections below record when each area closed, and where retch deliberately reports more or
-less than fastfetch. What remains open is platform-specific rendering and parity work, listed
-under [Cross-platform parity](#cross-platform-parity) and tracked in `NOTES.md` §6a/§6c in the
-main repo.
+retch has a field for every fastfetch module it overlaps with, on Linux, macOS and Windows.
+Where the two differ, it is deliberate:
 
-### Hardware
+- **retch reports more:**
+  - `opencl`: fastfetch prints a platform version even when the platform exposes no device
+    (normal for Mesa's rusticl until `RUSTICL_ENABLE` is set). retch reports a platform only
+    when it has a device.
+  - `disk-io` on Windows and `brightness` on macOS: fastfetch reports neither.
+  - Bluetooth on Windows: fastfetch misses Bluetooth LE peripherals.
+  - `keyboard` on macOS: retch finds a connected Bluetooth keyboard that fastfetch misses.
+- **retch measures differently:** for `disk-io` and `net-io`, fastfetch sleeps 1 s to sample
+  a rate. retch averages over its own run instead, so the fields add no time in `--long`,
+  but the figure is an average over the run rather than an instantaneous rate.
+- **retch reports less:** on Linux, keyboards and mice the kernel cannot tell apart are left
+  out rather than guessed. See the next section.
 
-*(All four hardware items are now closed. Brightness and PowerAdapter were added in v0.5.0 —
-Linux `brightness` and `power-adapter` fields. Keyboard, Mouse and TPM were added in v0.7.0 —
-Linux `keyboard`, `mouse` and `tpm` fields.)*
-
-### GPU / Graphics
-*(Closed on all three platforms. Added in v0.11.6 as the Linux `vulkan`, `opengl` and
-`opencl` fields, then extended to Windows in v0.12.0 (`vulkan`, `opencl`) and v0.13.0
-(`opengl`), and to macOS in v0.15.0.*
-
-*On macOS `vulkan` is normally **absent**, and correctly so: the platform ships no Vulkan
-at all, only MoltenVK if a user installs it — fastfetch prints no Vulkan line there
-either. `opengl` is byte-identical to fastfetch (`4.1 Metal - 90.5`). Note that **the CGL
-profile requested decides the number**: the default and legacy profiles report `2.1` on
-the same machine, so retch asks for a core profile.*
-
-*On `opencl`, retch reports strictly more than fastfetch: fastfetch prints the platform
-version even when the platform exposes **no device**, which is the normal state for Mesa's
-rusticl until `RUSTICL_ENABLE` is set. On Windows, retch's Vulkan **and** OpenGL lines are
-byte-identical to fastfetch's, and its OpenCL line additionally names the platform and the
-device.)*
-
-### Storage & Filesystems
-*(Closed on every platform. DiskIO was added in v0.10.0 as the Linux `disk-io` field,
-extended to Windows in v0.11.0 and to macOS in v0.14.0 (IOKit `IOBlockStorageDriver`
-statistics, the source `iostat` reads). **fastfetch reports no DiskIO on Windows at all**,
-so retch is ahead of it there rather than at parity.)*
-
-### Network
-*(Closed on every platform. NetIO was added in v0.10.0 as the Linux `net-io` field,
-extended to Windows in v0.11.0 and to macOS in v0.14.0. fastfetch does report NetIO on
-Windows, and pays ~0.59 s for it there. The macOS arm reads `sysctl(NET_RT_IFLIST2)` rather
-than the more obvious `getifaddrs`, whose `if_data` byte counters are **32-bit** and wrap
-every 4 GiB — the same trap as `GetIfTable` on Windows, and one that produces a
-plausible-looking wrong rate rather than an obvious failure.)*
-
-Both report a rate, and retch measures it **across its own collection window** rather than
-sleeping for one: fastfetch's `NetIO` module takes 1.00 s where retch's costs nothing
-measurable in `--long`. The trade is that retch's window varies by mode, so its figure is an
-average over the run rather than an instantaneous rate; requesting a field on its own tops
-the window up to ~100 ms.
-
-### Desktop Environment & UI
-*(Closed on all three platforms. `login-manager` was added in v0.5.0; `wm-theme` (window
-manager theme), `wallpaper` (current wallpaper path) and `terminal-theme` (terminal
-foreground/background colours) in v0.9.3.)*
-
-### Media
-*(Closed on all three platforms. `player` (the active music player) and `media` (the song
-playing) were added in v0.8.0.)*
+What is still open is platform-specific; see [Cross-platform parity](#cross-platform-parity).
 
 ### Keyboard and mouse classification
 
