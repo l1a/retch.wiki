@@ -75,7 +75,7 @@ or deep diagnostics — expect multi-second runtimes. Adds:
 - Cosmetic fields: `theme`, `icons`, `cursor` (`font`/`terminal-font` stay in `--long`
   — theme/icon/cursor detection involves sqlite/gsettings queries and is purely
   cosmetic, not diagnostic)
-- `weather` — current conditions via wttr.in, one HTTPS request (~4s network timeout)
+- `weather` — current conditions via wttr.in, one plain-HTTP request, as fastfetch does (~4s network timeout)
 - FUSE mounts — disk detection re-enables `statvfs` for `fuse.*` entries, skipped in
   every other mode to avoid 600ms+ hangs from cryfs/EncFS vaults
 

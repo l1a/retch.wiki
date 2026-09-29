@@ -35,7 +35,7 @@ an older build, `sudo retch --fields packages` is the workaround.
 
 ## `weather` field is missing or slow
 
-`weather` requires network access (one HTTPS request to wttr.in, which also locates
+`weather` requires network access (one plain-HTTP request to wttr.in, which also locates
 you by IP if `weather_location` isn't set) and has a ~4s timeout. It's
 shown in `--full` mode only by default — it won't appear in standard, `--short`, or
 `--long` output even with network access. An unknown `weather_location` makes wttr.in

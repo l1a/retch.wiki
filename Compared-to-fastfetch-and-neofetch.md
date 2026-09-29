@@ -205,9 +205,9 @@ in one sitting and explained in `NOTES.md`:
 - `cpu-usage` waits only for what remains of its 200 ms sampling interval after the other
   probes, not a fixed 200 ms after them (`--long` 404 → 218 ms). The minimum interval is
   now `--long`'s floor on Linux and macOS.
-- Weather is one HTTPS request to wttr.in instead of two in sequence (weather 845 → 564 ms).
-  fastfetch uses the same service over plain HTTP (~360 ms); that TLS handshake is most of
-  the remaining `--full` gap.
+- Weather is one request to wttr.in instead of two in sequence (weather 845 → 564 ms), and
+  since v0.20.10 over plain HTTP like fastfetch, dropping the TLS handshake (~570 → ~375 ms).
+  `--full` went 621 → 425 ms on arrakis, against fastfetch's 519 ms.
 - The CPU core string, the interface list and the CPU name moved off the serial path, and
   probes start before the serial setup so thread wake-up overlaps it (`--short` ~4.0 →
   ~2.8 ms). `--short` differs from fastfetch by a few tenths of a millisecond, and which
