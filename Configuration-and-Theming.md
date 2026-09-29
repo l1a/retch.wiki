@@ -31,8 +31,9 @@ retch --merge-config       # add any missing keys (as comments) to an existing c
 
 ### Fields
 
-The `fields` key controls which details are queried and in what order. Leave it
-empty or omit it to show everything the current [output mode](How-It-Works) supports.
+The `fields` key controls which details are queried and shown; the display order is fixed.
+Leave it empty or omit it to show everything the current [output mode](How-It-Works)
+supports.
 
 | Field | Notes |
 |---|---|

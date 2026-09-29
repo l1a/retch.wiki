@@ -23,8 +23,10 @@ measured with the matched configs yet. What retch adds that fastfetch doesn't do
 
 ### Field coverage
 
-retch has a field for every fastfetch module it overlaps with, on Linux, macOS and Windows.
-Where the two differ, it is deliberate:
+retch has a field for every fastfetch module it overlaps with. On Linux all of them work, and
+on macOS all but `tpm` (deliberately; see below). **On Windows six are not implemented yet:
+`keyboard`, `mouse`, `brightness`, `power-adapter`, `login-manager` and `tpm`**, and those
+fields are simply absent there. Beyond that, where the two tools differ it is deliberate:
 
 - **retch reports more:**
   - `opencl`: fastfetch prints a platform version even when the platform exposes no device
@@ -106,6 +108,7 @@ PowerShell spawns (for example `domain` via `GetComputerNameExW` and `terminal-s
 `GetConsoleScreenBufferInfo` in v0.6.0). What is still open:
 
 - **Windows:**
+  - No `keyboard`, `mouse`, `brightness`, `power-adapter`, `login-manager` or `tpm` yet.
   - In Windows Terminal the logo renders above the text rather than beside it.
   - `chafa` logo mode is ignored even when requested on the command line.
 - **macOS:** `bluetooth` can report `Off` while Bluetooth devices are connected, because the

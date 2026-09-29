@@ -4,12 +4,6 @@
 Fastfetch-style tool that displays your OS, hardware, and software info next to a
 distro logo, tuned to be faster than the tools it's compared against.
 
-> [!IMPORTANT]
-> **AUR account registrations suspended**: New user registrations on the Arch User
-> Repository are temporarily disabled by Arch Linux. You can still install locally by
-> cloning the repository and running `just aur-local`. See
-> [Getting Started](Getting-Started) for details.
-
 ## Vibe coded
 
 This project is entirely vibe coded — every line was written by AI (Grok and Gemini)
@@ -56,7 +50,7 @@ TOML config engine with CLI/config merge logic.
 | [[How It Works]] | Concurrent fetch pipeline, output-mode strata, workspace layout |
 | [[Configuration and Theming]] | Config file, all `config.toml` keys, themes |
 | [[Troubleshooting]] | Common problems and fixes |
-| [[Compared to fastfetch and neofetch]] | How retch differs, current feature gaps |
+| [[Compared to fastfetch and neofetch]] | Where retch and fastfetch differ, and real-hardware benchmarks |
 | [[Workspace Architecture]] | Cargo workspace / crate layout in depth |
 | [[Development Setup]] | Building, testing, benchmarking, the Pre-PR gate |
 

@@ -28,16 +28,10 @@ completions with `retch --completions <shell>`, or use the `just` recipes under
 yay -S retch
 ```
 
-> [!NOTE]
-> New account registrations on the Arch User Repository are temporarily suspended by
-> Arch Linux. While registrations are down, you can still build and install locally from
-> a clone:
-> ```bash
-> just aur-local            # needs just, python3 and makepkg
-> ```
-> `packaging/aur/PKGBUILD` is a template whose `pkgver`/`sha256sums` are filled in from the
-> tag at publish time, so it cannot be handed to `makepkg` directly. The recipe renders it
-> for the last released tag and builds that, which is the same tarball the AUR builds.
+Installing from the AUR needs no AUR account. To build the same package from a clone
+instead, run `just aur-local` (needs `just`, `python3` and `makepkg`). `packaging/aur/PKGBUILD`
+is a template whose version and checksum are filled in at publish time, so it cannot be
+handed to `makepkg` directly; the recipe renders it for the last released tag and builds that.
 
 ### On macOS (Homebrew)
 
@@ -140,14 +134,15 @@ retch
 ```
 
 Runs in standard mode — a daily-use system overview with the distro logo. Four output
-modes trade runtime for detail (see [How It Works](How-It-Works) for the full field
-breakdown):
+modes trade runtime for detail. On a Linux laptop `--short` and standard take a few
+milliseconds, `--long` ~0.2 s and `--full` ~0.4 s, the last two mostly waiting on CPU
+sampling and the network. See [How It Works](How-It-Works) for the fields in each mode:
 
 ```bash
-retch --short   # hardware snapshot: OS, CPU, GPU, Memory, Disk — <100ms
-retch           # standard: daily-use system overview — <50ms
-retch --long    # diagnostics: CPU usage, firmware, thermals, shell, network, battery — ~500ms
-retch --full    # everything: theme, gamepad, weather, FUSE mounts, all sensors — ~5s+
+retch --short   # hardware snapshot: OS, CPU, GPU, Memory, Disk
+retch           # standard: daily-use system overview
+retch --long    # diagnostics: CPU usage, firmware, thermals, shell, network, battery
+retch --full    # everything: theme, gamepad, weather, FUSE mounts, all sensors
 ```
 
 ## Common Flags
