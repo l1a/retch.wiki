@@ -38,7 +38,7 @@ TOML config engine with CLI/config merge logic.
   Chafa (Unicode) or colored ASCII art
 - **Flexible theming**: built-in Catppuccin/Solarized/neutral/dark/light themes plus
   full hex-code custom overrides — see [Configuration & Theming](Configuration-and-Theming)
-- **Config engine**: CLI flags and `~/.config/retch/config.toml` merge seamlessly
+- **Config engine**: CLI flags and `config.toml` merge seamlessly (see [Configuration & Theming](Configuration-and-Theming) for where it lives on each platform)
 
 ---
 

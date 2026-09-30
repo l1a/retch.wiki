@@ -15,8 +15,8 @@ cargo install retch-cli
 ```
 
 The crate is published as `retch-cli` because the name `retch` was already taken on
-crates.io; the installed binary and config directory are still `retch` /
-`~/.config/retch/`.
+crates.io; the installed binary is still `retch`, and so is its config folder (see
+[Configuration & Theming](Configuration-and-Theming) for the path on each platform).
 
 This installs the **binary only** — no man page and no shell completions. Generate
 completions with `retch --completions <shell>`, or use the `just` recipes under

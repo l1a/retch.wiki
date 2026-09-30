@@ -5,11 +5,20 @@ what CLI defaults apply are all driven by a single `config.toml`.
 
 ## Config file
 
-`retch` reads its config file on startup:
-- Linux/macOS: `~/.config/retch/config.toml` (respects `$XDG_CONFIG_HOME`)
-- Windows: `%USERPROFILE%\.config\retch\config.toml`
+`retch` reads `config.toml` from a `retch` folder in your platform's config directory:
 
-All keys are optional; CLI flags take precedence over config file values.
+| Platform | Path |
+|---|---|
+| Linux | `$XDG_CONFIG_HOME/retch/config.toml`, or `~/.config/retch/config.toml` when `XDG_CONFIG_HOME` is unset (the XDG Base Directory spec) |
+| macOS | `~/Library/Application Support/retch/config.toml` |
+| Windows | `%APPDATA%\retch\config.toml` |
+
+Before v0.20.11 these docs said `~/.config/retch/` on every platform. On macOS and Windows a
+file there is **not read**; move it to the path above. The Nix Home Manager module had the same
+mistake on macOS until v0.20.11.
+
+No file is created on its own. All keys are optional; CLI flags take precedence over config
+file values.
 
 ```bash
 retch --write-config       # write a fully-commented default config to the default path
