@@ -32,8 +32,9 @@ retch --merge-config       # add any missing keys (as comments) to an existing c
 |-----|------|---------|-------------|
 | `theme` | string | `"auto"` | Active color scheme. See [Theming](#theming) below for values. |
 | `show_logo` | boolean | `true` | Show the distro logo. Automatically suppressed when stdout isn't a terminal (e.g. piped or redirected), regardless of this setting. |
-| `ascii_only` | boolean | `false` | Force text-only ASCII logo, even when graphical protocols (Kitty/iTerm2/Sixel) are supported. |
-| `logo` | string | detected distro | Override the auto-detected logo. Supported: `arch`, `debian`, `fedora`, `nixos`, `ubuntu`, `pop`, `manjaro`, `endeavouros`, `opensuse`, `mx`, `linuxmint`, `kali`, `zorin`, `garuda`, `macos`, `windows` (falls back to Tux for unknown values). |
+| `ascii_only` | boolean | `false` | Force text-only ASCII logo, even when graphical protocols (Kitty/iTerm2/Sixel) are supported. Same as `--ascii-logo`; before v0.20.12 the config key was ignored and only the flag worked. |
+| `chafa` | boolean | `false` | Draw the logo as Chafa symbols (needs `chafa` installed), even when an image protocol is available. Same as `--chafa-logo`. |
+| `logo` | string | detected distro | Override the auto-detected logo. Supported: `arch`, `debian`, `fedora`, `nixos`, `ubuntu`, `pop`, `manjaro`, `endeavouros`, `opensuse`, `mx`, `linuxmint`, `kali`, `zorin`, `garuda`, `macos`, `windows` (falls back to Tux for unknown values).  For your own picture instead, put a `logo.png` in the same folder as `config.toml`: it replaces the distro logo in Kitty, iTerm2, Sixel and Chafa output (not in ASCII mode). |
 | `weather_location` | string | auto-detected via IP | City name, US ZIP code, airport code, `"lat,lon"` or `"~landmark"`; shown as written. Equivalent to `--weather-location`. |
 | `weather_unit` | string | `"fahrenheit"` | `"fahrenheit"` or `"celsius"`. Equivalent to `--weather-unit`. |
 | `fields` | array of strings | all fields | Which fields to display. This is a **membership test only** — it selects fields, it does **not** reorder output. Display order is fixed by retch. See [Fields](#fields) below. |
