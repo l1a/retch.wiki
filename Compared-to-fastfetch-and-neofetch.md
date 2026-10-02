@@ -8,8 +8,9 @@ runtime (see [Continuous Performance Benchmarks](https://l1a.github.io/retch/dev
 via a concurrent, Rust-based fetch pipeline (see [How It Works](How-It-Works)). Compared
 field for field since v0.19.0: as of v0.20.10, on Linux, retch is **~3.7x faster in the
 default mode, ~2.3x in `--long` and ~1.2x in `--full`**, and level in `--short` — see
-[Real-hardware benchmarks](#real-hardware-benchmarks). macOS and Windows have not been
-measured with the matched configs yet. What retch adds that fastfetch doesn't do:
+[Real-hardware benchmarks](#real-hardware-benchmarks). On an M3 Pro Mac (v0.20.14) retch is
+ahead in the default mode, `--long` and `--full`, and **~2.7x behind in `--short`**. Windows has
+not been measured with the matched configs yet. What retch adds that fastfetch doesn't do:
 
 - Native EDID display parsing (monitor vendor/model, refresh rate, preferred resolution)
   rather than relying on external tools
@@ -217,7 +218,24 @@ Methodology).
 - **In a fresh `fedora:latest` container on the same laptop** the default mode is level
   (6.3 vs 6.1 ms), with short 3.6 vs 2.3 ms, long 347 vs 331 ms and full 1.08 vs 0.87 s. So
   the remaining default-mode gap on bare metal is in probes that find real devices there.
-- macOS and Windows have not been measured with the matched configs yet.
+- macOS is measured below; Windows has not been measured with the matched configs yet.
+
+#### Apple M3 Pro — macOS 27.0, arm64 (v0.20.14, matched configs)
+
+`hyperfine -N`, on battery, fastfetch 2.69.0 with `benches/fastfetch/<mode>.jsonc`:
+
+| Mode | retch | fastfetch | Faster |
+|------|-------|-----------|--------|
+| short   | 43–46 ms   | 16 ms      | fastfetch, 2.7× |
+| default | 108–126 ms | 145–161 ms | **retch, ~1.3×** |
+| long    | 231 ms     | 674 ms     | **retch, 2.9×** |
+| full    | 500 ms     | 751 ms     | **retch, 1.5×** |
+
+- **v0.20.14 fixed the default mode here.** `phys-disk` ran `diskutil` once per whole disk,
+  serially, ~0.2 s a call: ~1 s of the run. It now reads IOKit (0.15 ms); v0.20.13 measured
+  305–322 ms in the same sitting.
+- **`--short` is all the `disk` field** (~39 ms; startup is 3.7 ms): the volume free-space
+  query the `sysinfo` crate makes, which reports space including purgeable files. Open.
 
 #### AMD Ryzen AI MAX+ 395 — Windows 11 Pro (build 26200), x86_64
 
