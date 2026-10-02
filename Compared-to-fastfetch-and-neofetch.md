@@ -111,8 +111,8 @@ PowerShell spawns (for example `domain` via `GetComputerNameExW` and `terminal-s
   - No `keyboard`, `mouse`, `brightness`, `power-adapter`, `login-manager` or `tpm` yet.
   - In Windows Terminal the logo renders above the text rather than beside it.
   - `chafa` logo mode is ignored even when requested on the command line.
-- **macOS:** `bluetooth` can report `Off` while Bluetooth devices are connected, because the
-  property it reads does not exist on macOS 26.
+- **macOS:** `bluetooth` shows no on/off state on macOS 26 and later (just `Apple Bluetooth`),
+  because the power property it reads no longer exists. Until v0.20.16 it reported `Off`.
 
 **Deliberately not implemented on Windows**, because there is no faithful native source:
 - `load`: Windows has no load average.
