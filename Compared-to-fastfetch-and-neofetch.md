@@ -8,8 +8,8 @@ runtime (see [Continuous Performance Benchmarks](https://l1a.github.io/retch/dev
 via a concurrent, Rust-based fetch pipeline (see [How It Works](How-It-Works)). Compared
 field for field since v0.19.0: as of v0.20.10, on Linux, retch is **~3.7x faster in the
 default mode, ~2.3x in `--long` and ~1.2x in `--full`**, and level in `--short` — see
-[Real-hardware benchmarks](#real-hardware-benchmarks). On an M3 Pro Mac (v0.20.15) retch is
-ahead in all four modes. Windows has not been measured with the matched configs yet. What retch adds that fastfetch doesn't do:
+[Real-hardware benchmarks](#real-hardware-benchmarks). On an M3 Pro Mac (v0.20.15) and an
+Intel + NVIDIA laptop (v0.20.19) retch is ahead in all four modes. Windows has not been measured with the matched configs yet. What retch adds that fastfetch doesn't do:
 
 - Native EDID display parsing (monitor vendor/model, refresh rate, preferred resolution)
   rather than relying on external tools
@@ -218,6 +218,26 @@ Methodology).
   (6.3 vs 6.1 ms), with short 3.6 vs 2.3 ms, long 347 vs 331 ms and full 1.08 vs 0.87 s. So
   the remaining default-mode gap on bare metal is in probes that find real devices there.
 - macOS is measured below; Windows has not been measured with the matched configs yet.
+
+#### Intel Core i7-1360P + NVIDIA MX550 — Fedora Linux 44, x86_64 (v0.20.19, matched configs)
+
+Dell Inspiron 16 7630 2-in-1, two GPUs (Intel Iris Xe + NVIDIA MX550 render-offload) · 11 October
+2026 · hyperfine `-N` medians (40 runs short/default, 20 long, 12 full, 3 warmup) · fastfetch
+2.68.1 · **on AC**, `powersave` governor, `balanced` platform profile.
+
+| Mode | retch | fastfetch | Faster |
+|------|-------|-----------|--------|
+| short   | 3.32 ms | 5.81 ms  | **retch, 1.75×** |
+| default | 5.78 ms | 19.88 ms | **retch, 3.44×** |
+| long    | 224 ms  | 526 ms   | **retch, 2.35×** |
+| full    | 503 ms  | 597 ms   | **retch, 1.19×** |
+
+- **v0.20.19 fixed `--short` here** (v0.20.18 in the same sitting: 8.42 ms, behind fastfetch).
+  The `gpu` probe read and walked the 1.6 MB `pci.ids` once per GPU, ~4 ms for the Intel
+  iGPU (its entry is near the end of the file) plus ~1.5 ms for the NVIDIA card, whose name
+  the driver then replaced anyway. retch now takes the name udev resolved at boot, reads the
+  NVIDIA driver's name first, and falls back to `pci.ids` only when neither has one. The
+  AMD machine above never paid this: AMD names come from `amdgpu.ids`.
 
 #### Apple M3 Pro — macOS 27.0, arm64 (v0.20.15, matched configs)
 
