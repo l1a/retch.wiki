@@ -401,10 +401,21 @@ speed. History before v0.20.7 is frozen at
 one starts a new series and orphans the old one's history. `scripts/bench_labels.py` produces
 all of them and pins the eight `CLI execution - …` names.
 
-**The parser refuses partial results.** `scripts/parse_criterion.py` globs `hyperfine_*.json`,
-treats an expected but absent source as an error, and its self-test reads `benchmark.yml` to
-check the glob matches every file the workflow writes. (A hardcoded filename once let CI
-discard the CLI timings for three months while staying green.)
+**Both publishers refuse partial results.** `scripts/parse_criterion.py` (CI) globs
+`hyperfine_*.json`, treats an expected but absent source as an error, and its self-test reads
+`benchmark.yml` to check the glob matches every file the workflow writes. (A hardcoded filename
+once let CI discard the CLI timings for three months while staying green.) It and
+`just bench-upload` also refuse a run missing any of the expected series
+(`bench_labels.missing_series`): in October 2026 an export the uploader could not read made it
+publish two empty points while reporting success.
+
+**hyperfine 1.x and 2.x both work.** hyperfine 2.0 runs commands with no shell by default,
+splits them with POSIX rules (a backslash is an escape, so Windows paths are written with
+forward slashes: `./target/release/retch.exe`), and writes a new JSON schema (wall-clock mean
+under `summary.time_wall_clock`). `cli_bench.py` and `just bench-cli` pass `--shell=none`
+explicitly so every version measures the same way, and `bench_labels.mean_seconds` reads both
+schemas. Which version you have depends on your package manager; `cargo install hyperfine`
+gives 2.x.
 
 ### How the workflow is shaped
 
