@@ -8,7 +8,7 @@ runtime (see [Continuous Performance Benchmarks](https://l1a.github.io/retch/dev
 via a concurrent, Rust-based fetch pipeline (see [How It Works](How-It-Works)). Compared
 field for field since v0.19.0: as of v0.20.10, on Linux, retch is **~3.7x faster in the
 default mode, ~2.3x in `--long` and ~1.2x in `--full`**, and level in `--short` — see
-[Real-hardware benchmarks](#real-hardware-benchmarks). On an M3 Pro Mac (v0.20.15) and an
+[Real-hardware benchmarks](#real-hardware-benchmarks). On an M3 Pro Mac (v0.20.20) and an
 Intel + NVIDIA laptop (v0.20.19) retch is ahead in all four modes. Windows has not been measured with the matched configs yet. What retch adds that fastfetch doesn't do:
 
 - Native EDID display parsing (monitor vendor/model, refresh rate, preferred resolution)
@@ -239,9 +239,29 @@ Dell Inspiron 16 7630 2-in-1, two GPUs (Intel Iris Xe + NVIDIA MX550 render-offl
   NVIDIA driver's name first, and falls back to `pci.ids` only when neither has one. The
   AMD machine above never paid this: AMD names come from `amdgpu.ids`.
 
-#### Apple M3 Pro — macOS 27.0, arm64 (v0.20.15, matched configs)
+#### Apple M3 Pro — macOS 27.0.1, arm64 (v0.20.20, matched configs)
 
-`hyperfine -N`, on battery, fastfetch 2.69.0 with `benches/fastfetch/<mode>.jsonc`:
+MacBook Pro (Mac15,6), 12 cores (6P + 6E), 18 GB · **Current: retch v0.20.20** · 14 October
+2026 · hyperfine 2.0.0 `--shell=none` medians (40 runs short/default, 20 long, 12 full, 3
+warmup) · fastfetch 2.70.0 · **on AC** (battery held at 80%, not charging) · the matched
+per-mode configs described above. A second sitting straight after agreed within ~5% in every
+mode, and fastfetch's `--full` did return a public IP and weather.
+
+| Mode | retch | fastfetch | Faster |
+|------|-------|-----------|--------|
+| short   | 6.62 ms | 14.61 ms | **retch, 2.21×** |
+| default | 90.1 ms | 146 ms   | **retch, 1.62×** |
+| long    | 228 ms  | 705 ms   | **retch, 3.09×** |
+| full    | 430 ms  | 708 ms   | **retch, 1.65×** |
+
+- The default mode is bound by `phys-mem` (~83 ms in `RETCH_TIMING=1`), then `audio`
+  (~51 ms) and `display` (~30 ms); every other probe is under 8 ms.
+- `--long` sits on its ~200 ms `cpu-usage` sampling floor (see the Linux block above).
+- The v0.20.15 figures below were taken on battery and these on AC, so compare the ratios
+  rather than the absolute times.
+
+**v0.20.15** · `hyperfine -N`, on battery, fastfetch 2.69.0 with
+`benches/fastfetch/<mode>.jsonc`:
 
 | Mode | retch | fastfetch | Faster |
 |------|-------|-----------|--------|
