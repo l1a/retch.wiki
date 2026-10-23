@@ -35,8 +35,8 @@ an older build, `sudo retch --fields packages` is the workaround.
 
 ## `weather` field is missing or slow
 
-`weather` requires network access (Open-Meteo for forecast data, ipinfo.io for
-IP-based auto-location if `weather_location` isn't set) and has a ~4s timeout. It's
+`weather` requires network access (wttr.in, one plain-HTTP request; the server
+geolocates the caller if `weather_location` isn't set) and has a ~4s timeout. It's
 shown in `--full` mode only by default — it won't appear in standard, `--short`, or
 `--long` output even with network access. Set `weather_location` in config (city name,
 ZIP code, or `lat,lon`) to skip the IP geolocation round-trip.

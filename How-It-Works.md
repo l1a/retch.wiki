@@ -12,11 +12,14 @@ needs them**.
 ## Concurrent fetch pipeline
 
 Slow queries (GPU, package counts, IP resolution, active network interface detection,
-motherboard/BIOS, displays, audio, Wi-Fi, Bluetooth, UI theme/fonts, camera, gamepad)
-run concurrently using `std::thread::scope` rather than sequentially. This is the
-difference between `retch`'s ~200ms standard-mode runtime and multi-second runtimes if
-each probe ran one after another. The fetch orchestration lives in
-`crates/sysinfo/src/fetch.rs`.
+motherboard/BIOS, displays, audio, Wi-Fi, Bluetooth, UI theme/fonts, camera, gamepad,
+weather, hardware temperatures, window manager) start on their own threads before
+`sys-init` when they borrow nothing from `sys`, then join after the concurrent scope.
+This is the difference between `retch`'s ~200ms standard-mode runtime and multi-second
+runtimes if each probe ran one after another. The fetch orchestration lives in
+`crates/sysinfo/src/fetch.rs`. `temp` and `wm` used to run serially after the scope
+waited for weather (~24 ms on Linux); since v0.20.27 they start with weather and overlap
+it.
 
 ## Output mode strata
 
@@ -72,7 +75,7 @@ or deep diagnostics — expect multi-second runtimes. Adds:
 - Cosmetic fields: `theme`, `icons`, `cursor` (`font`/`terminal-font` stay in `--long`
   — theme/icon/cursor detection involves sqlite/gsettings queries and is purely
   cosmetic, not diagnostic)
-- `weather` — current conditions via Open-Meteo (~4s network timeout)
+- `weather` — current conditions via wttr.in, one plain-HTTP request (~4s network timeout)
 - FUSE mounts — disk detection re-enables `statvfs` for `fuse.*` entries, skipped in
   every other mode to avoid 600ms+ hangs from cryfs/EncFS vaults
 
