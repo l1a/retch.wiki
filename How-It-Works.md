@@ -15,11 +15,11 @@ Slow queries (GPU, package counts, IP resolution, active network interface detec
 motherboard/BIOS, displays, audio, Wi-Fi, Bluetooth, UI theme/fonts, camera, gamepad,
 weather, hardware temperatures, window manager) start on their own threads before
 `sys-init` when they borrow nothing from `sys`, then join after the concurrent scope.
-This is the difference between `retch`'s ~200ms standard-mode runtime and multi-second
-runtimes if each probe ran one after another. The fetch orchestration lives in
-`crates/sysinfo/src/fetch.rs`. `temp` and `wm` used to run serially after the scope
-waited for weather (~24 ms on Linux); since v0.20.27 they start with weather and overlap
-it.
+This is the difference between `retch`'s tens-of-milliseconds standard-mode runtime and
+multi-second runtimes if each probe ran one after another. The fetch orchestration
+lives in `crates/sysinfo/src/fetch.rs`. `temp` and `wm` used to run serially after the
+scope waited for weather (~24 ms on Linux); since v0.20.27 they start with weather and
+overlap it.
 
 ## Output mode strata
 
@@ -27,12 +27,17 @@ it.
 mode is a strict superset of the one above it — nothing is hidden or replaced when you
 escalate, except the temperature view (see below).
 
-| Mode | Flag | Typical runtime | Purpose |
+| Mode | Flag | Runtime (Linux laptop, v0.20.10) | Purpose |
 |---|---|---|---|
-| Short | `--short` | <100ms | Hardware snapshot — fastest, scriptable |
-| Standard | *(none)* | ~200ms | Daily-use system overview |
-| Long | `--long` | ~500ms | Diagnostics — consolidated thermals, network detail, firmware |
-| Full | `--full` | ~5s+ | Everything, including slow and cosmetic fields |
+| Short | `--short` | ~3 ms | Hardware snapshot — fastest, scriptable |
+| Standard | *(none)* | ~4 ms | Daily-use system overview |
+| Long | `--long` | ~220 ms | Diagnostics — consolidated thermals, network detail, firmware |
+| Full | `--full` | ~430 ms | Everything, including slow and cosmetic fields |
+
+`--long` cannot go much below ~200 ms on Linux and macOS: `cpu-usage` needs two samples at
+least that far apart. `--full` is set by the network (`weather`, then `public-ip`), so it
+depends on your connection. macOS and Windows are slower in some modes; see
+[the benchmarks](Compared-to-fastfetch-and-neofetch#real-hardware-benchmarks).
 
 ### `--short`
 Fast hardware-only snapshot. No network calls, no sensors, no cosmetic fields.
@@ -41,13 +46,24 @@ Fields: `host`, `os`, `kernel`, `cpu`, `gpu`, `memory`, `disk`, `net`.
 ### Standard (no flag)
 Full system overview suitable for daily use. No slow fields, no sensors, no cosmetic
 fields. BIOS moves to `--long` (firmware detail, not needed at a glance); gamepad
-moves to `--full` (cosmetic/slow).
+moves to `--full` (cosmetic/slow). CPU usage moves to `--long` (v0.19.0): on Linux and
+macOS it needs two samples at least 200 ms apart, which was ~80% of this mode's runtime. In
+`--long` the first sample is taken before the concurrent probes, so the interval overlaps them
+rather than adding to them (v0.19.2), and retch subtracts its own CPU time from the figure.
 
 ### `--long`
 Standard plus diagnostics — aimed at understanding system health and network
-configuration. Adds `bios`, consolidated `temp`, `domain`, `public-ip`, `wifi`,
-`bluetooth`, `battery`, `shell`, `editor`, `terminal`, `terminal-size`, `desktop`,
-`wm`, `dns`, `users`, `packages`, `locale`, `init`, `chassis`, `bootmgr`.
+configuration. Adds:
+
+- system: `domain`, `chassis`, `init`, `locale`, `arch`, `bootmgr`, `bios`, `tpm`, `procs`,
+  `users`, `packages`
+- CPU and thermals: `cpu-freq`, `cpu-usage`, consolidated `temp`
+- storage and network: `disk-io`, `btrfs`, `zpool`, `net-io`, `public-ip`, `wifi`, `dns`,
+  `bluetooth`
+- power and input: `battery`, `power-adapter`, `brightness`, `keyboard`, `mouse`
+- session: `shell`, `editor`, `terminal`, `terminal-font`, `terminal-size`, `desktop`, `wm`,
+  `login-manager`, `font`
+- media: `player`, `media`
 
 **Temperature consolidation**: `--long` shows one representative reading per physical
 unit (CPU, GPU, SSD/NVMe, WiFi adapter, System/Motherboard) — sensors are classified
@@ -58,24 +74,24 @@ about at a glance.
 
 ### `--full`
 Long plus everything slow, verbose, or cosmetic. Suitable for reporting, screenshots,
-or deep diagnostics — expect multi-second runtimes. Adds:
+or deep diagnostics. Adds:
 - `temp` (all sensors) — replaces the consolidated `--long` view with every reading
 - `domain-search` — per-interface DNS search domains (via `resolvectl status` or equivalent)
-- `vulkan`, `opengl`, `opencl` — graphics/compute API versions. Each loads the relevant
-  loader at runtime rather than linking it (`dlopen` on Linux, `LoadLibraryA` on Windows),
-  so a machine without the library simply omits the field. **`vulkan` and `opencl` run on
-  Linux and Windows from the same probe code** — those APIs are identical across platforms
-  and only the loader filename differs, so the split is one small loader module rather than
-  duplicated probes. **`opengl` needs a different mechanism per platform**, because it
-  needs a *context* to read a version from: Linux uses a **headless EGL** context, needing
-  no display server, while stock Windows ships no EGL — so there it registers a window
-  class, creates a 1×1 window that is **never shown**, sets a pixel format and reads
-  `GL_VERSION` from a WGL context, tearing all of it down afterwards. They sit in `--full` because the three cost ~80 ms of CPU
-  combined, though measurement shows that overlaps inside the existing concurrent scope
-- Cosmetic fields: `theme`, `icons`, `cursor` (`font`/`terminal-font` stay in `--long`
-  — theme/icon/cursor detection involves sqlite/gsettings queries and is purely
-  cosmetic, not diagnostic)
-- `weather` — current conditions via wttr.in, one plain-HTTP request (~4s network timeout)
+- `vulkan`, `opengl`, `opencl` — graphics/compute API versions, on Linux, macOS and
+  Windows. Each loads its library at runtime rather than linking it (`dlopen` on Linux and
+  macOS, `LoadLibraryA` on Windows), so a machine without the library simply omits the
+  field. **`vulkan` and `opencl` use the same probe code everywhere**, since only the
+  loader's filename differs. **`opengl` needs a context to read a version from, and each
+  platform gets one differently**: Linux uses a **headless EGL** context (no display
+  server needed); stock Windows ships no EGL, so there retch creates a 1×1 WGL window that
+  is **never shown** and tears it down afterwards; macOS uses CGL, which needs no window.
+  They sit in `--full` because the three cost ~80 ms of CPU combined, though that overlaps
+  the other probes
+- Cosmetic fields: `theme`, `icons`, `cursor`, `wm-theme`, `wallpaper`, `terminal-theme`
+  (`font`/`terminal-font` stay in `--long`; theme detection involves sqlite/gsettings
+  queries and is purely cosmetic, not diagnostic)
+- `gamepad`
+- `weather` — current conditions via wttr.in, one plain-HTTP request, as fastfetch does (~4s network timeout)
 - FUSE mounts — disk detection re-enables `statvfs` for `fuse.*` entries, skipped in
   every other mode to avoid 600ms+ hangs from cryfs/EncFS vaults
 

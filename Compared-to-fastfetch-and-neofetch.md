@@ -3,10 +3,13 @@
 ## fastfetch
 
 [fastfetch](https://github.com/fastfetch-cli/fastfetch) is the direct performance
-benchmark for `retch` — mature, C-based, and extremely fast. `retch` targets and beats
-its runtime (see [Continuous Performance Benchmarks](https://l1a.github.io/retch/dev/bench/))
-via a concurrent, Rust-based fetch pipeline (see [How It Works](How-It-Works)), while
-adding a few things fastfetch doesn't do:
+benchmark for `retch` — mature, C-based, and extremely fast. `retch` aims to beat its
+runtime (see [Continuous Performance Benchmarks](https://l1a.github.io/retch/dev/bench/))
+via a concurrent, Rust-based fetch pipeline (see [How It Works](How-It-Works)). Compared
+field for field since v0.19.0: as of v0.20.10, on Linux, retch is **~3.7x faster in the
+default mode, ~2.3x in `--long` and ~1.2x in `--full`**, and level in `--short` — see
+[Real-hardware benchmarks](#real-hardware-benchmarks). On an M3 Pro Mac (v0.20.20) and an
+Intel + NVIDIA laptop (v0.20.19) retch is ahead in all four modes. Windows has not been measured with the matched configs yet. What retch adds that fastfetch doesn't do:
 
 - Native EDID display parsing (monitor vendor/model, refresh rate, preferred resolution)
   rather than relying on external tools
@@ -14,69 +17,31 @@ adding a few things fastfetch doesn't do:
   [Keyboard and mouse classification](#keyboard-and-mouse-classification) below, where
   fastfetch reports a mouse as a keyboard and vice versa on common wireless hardware
 - A dedicated `--full` mode with weather, FUSE-mount-aware disk detection, and full
-  per-sensor temperature readings, layered on top of faster default modes
+  per-sensor temperature readings, layered on top of lighter default modes
 - A TOML config engine with CLI-flag/config-file merge logic and `--generate-config` /
   `--write-config` / `--merge-config` helpers
 
-That said, fastfetch has broader hardware/desktop coverage today. As of this writing,
-`retch` is missing:
+### Field coverage
 
-### Hardware
+retch has a field for every fastfetch module it overlaps with. On Linux all of them work, and
+on macOS all but `tpm` (deliberately; see below). **On Windows six are not implemented yet:
+`keyboard`, `mouse`, `brightness`, `power-adapter`, `login-manager` and `tpm`**, and those
+fields are simply absent there. Beyond that, where the two tools differ it is deliberate:
 
-*(All four hardware items are now closed. Brightness and PowerAdapter were added in v0.5.0 —
-Linux `brightness` and `power-adapter` fields. Keyboard, Mouse and TPM were added in v0.7.0 —
-Linux `keyboard`, `mouse` and `tpm` fields.)*
+- **retch reports more:**
+  - `opencl`: fastfetch prints a platform version even when the platform exposes no device
+    (normal for Mesa's rusticl until `RUSTICL_ENABLE` is set). retch reports a platform only
+    when it has a device.
+  - `disk-io` on Windows and `brightness` on macOS: fastfetch reports neither.
+  - Bluetooth on Windows: fastfetch misses Bluetooth LE peripherals.
+  - `keyboard` on macOS: retch finds a connected Bluetooth keyboard that fastfetch misses.
+- **retch measures differently:** for `disk-io` and `net-io`, fastfetch sleeps 1 s to sample
+  a rate. retch averages over its own run instead, so the fields add no time in `--long`,
+  but the figure is an average over the run rather than an instantaneous rate.
+- **retch reports less:** on Linux, keyboards and mice the kernel cannot tell apart are left
+  out rather than guessed. See the next section.
 
-### GPU / Graphics
-*(Closed on all three platforms. Added in v0.11.6 as the Linux `vulkan`, `opengl` and
-`opencl` fields, then extended to Windows in v0.12.0 (`vulkan`, `opencl`) and v0.13.0
-(`opengl`), and to macOS in v0.15.0.*
-
-*On macOS `vulkan` is normally **absent**, and correctly so: the platform ships no Vulkan
-at all, only MoltenVK if a user installs it — fastfetch prints no Vulkan line there
-either. `opengl` is byte-identical to fastfetch (`4.1 Metal - 90.5`). Note that **the CGL
-profile requested decides the number**: the default and legacy profiles report `2.1` on
-the same machine, so retch asks for a core profile.*
-
-*On `opencl`, retch reports strictly more than fastfetch: fastfetch prints the platform
-version even when the platform exposes **no device**, which is the normal state for Mesa's
-rusticl until `RUSTICL_ENABLE` is set. On Windows, retch's Vulkan **and** OpenGL lines are
-byte-identical to fastfetch's, and its OpenCL line additionally names the platform and the
-device.)*
-
-### Storage & Filesystems
-*(Closed on every platform. DiskIO was added in v0.10.0 as the Linux `disk-io` field,
-extended to Windows in v0.11.0 and to macOS in v0.14.0 (IOKit `IOBlockStorageDriver`
-statistics, the source `iostat` reads). **fastfetch reports no DiskIO on Windows at all**,
-so retch is ahead of it there rather than at parity.)*
-
-### Network
-*(Closed on every platform. NetIO was added in v0.10.0 as the Linux `net-io` field,
-extended to Windows in v0.11.0 and to macOS in v0.14.0. fastfetch does report NetIO on
-Windows, and pays ~0.59 s for it there. The macOS arm reads `sysctl(NET_RT_IFLIST2)` rather
-than the more obvious `getifaddrs`, whose `if_data` byte counters are **32-bit** and wrap
-every 4 GiB — the same trap as `GetIfTable` on Windows, and one that produces a
-plausible-looking wrong rate rather than an obvious failure.)*
-
-Both report a rate, and retch measures it **across its own collection window** rather than
-sleeping for one: fastfetch's `NetIO` module takes 1.00 s where retch's costs nothing
-measurable in `--long`. Measured on the same machine, `retch --long` runs in 526 ms against
-`fastfetch -c all` at 1.097 s while reporting the same two fields. The trade is that retch's
-window varies by mode, so its figure is an average over the run rather than an instantaneous
-rate; requesting a field on its own tops the window up to ~100 ms.
-
-### Desktop Environment & UI
-- **WMTheme**: Window manager theme
-- **Wallpaper**: Current wallpaper file path
-- **TerminalTheme**: Terminal foreground/background colors
-
-(LM / login manager was added in v0.5.0 — Linux `login-manager` field.)
-
-### Media
-- **Media / Player**: Currently playing song and active music player
-
-If you rely on any of the fields above, fastfetch is the better fit until `retch`
-closes the gap — these are tracked in `NOTES.md` §6 in the main repo.
+What is still open is platform-specific; see [Cross-platform parity](#cross-platform-parity).
 
 ### Keyboard and mouse classification
 
@@ -137,14 +102,25 @@ is the better fit here.
 
 ### Cross-platform parity
 
-Separately from the fastfetch gap above, some existing `retch` fields were historically
-implemented only on Linux/macOS and returned nothing on Windows. These are being closed as
-a distinct "Windows parity" series (native Win32 FFI, no PowerShell spawns). As of v0.6.0,
-Windows gained:
+Separately from the fastfetch comparison, some `retch` fields were first implemented only on
+Linux/macOS. The Windows side was closed as its own series, using native Win32 FFI and no
+PowerShell spawns (for example `domain` via `GetComputerNameExW` and `terminal-size` via
+`GetConsoleScreenBufferInfo` in v0.6.0). What is still open:
 
-- **`domain`** — primary DNS suffix via `GetComputerNameExW` (a workgroup host with no DNS
-  domain shows nothing, matching the Linux/macOS `/etc/resolv.conf` behaviour).
-- **`terminal-size`** — console viewport size via `GetConsoleScreenBufferInfo`.
+- **Windows:**
+  - No `keyboard`, `mouse`, `brightness`, `power-adapter`, `login-manager` or `tpm` yet.
+  - In Windows Terminal the logo renders above the text rather than beside it.
+  - `chafa` logo mode is ignored even when requested on the command line.
+- **macOS:** `bluetooth` shows no on/off state on macOS 26 and later (just `Apple Bluetooth`),
+  because the power property it reads no longer exists. Until v0.20.16 it reported `Off`.
+
+**Deliberately not implemented on Windows**, because there is no faithful native source:
+- `load`: Windows has no load average.
+- `editor`: it comes only from `$VISUAL`/`$EDITOR`.
+- conhost's `terminal-font`: only Windows Terminal has a config file retch can parse.
+
+`tpm` is deliberately absent on macOS: Macs have a Secure Enclave, not a TPM, and fastfetch
+reports none there either.
 
 ## Real-hardware benchmarks
 
@@ -162,11 +138,20 @@ reproducible rather than runner-dependent.
 
 - Best-of-N warm runs via [`hyperfine`](https://github.com/sharkdp/hyperfine);
   `just bench-compare` in the repo automates the pairwise comparison.
-- Modes compared like-for-like:
-  - `retch --short` vs `fastfetch -c none`
-  - `retch` (standard) vs `fastfetch` (default)
-  - `retch --long` vs `fastfetch -c all`
-- No FUSE vaults mounted during the run (unmount cryfs/EncFS first — see `NOTES.md` §9);
+- **Since v0.19.0 each mode is matched field for field**: `retch [--<mode>]` against
+  `fastfetch -c benches/fastfetch/<mode>.jsonc`, a config generated from retch's own field
+  table (`src/fields.rs`) by `scripts/fastfetch_configs.py`, for all four modes. fastfetch's
+  network timeouts are set to retch's (2 s public IP, 4 s weather); its sampling waits keep
+  fastfetch's defaults, because that is a real design difference being measured. `domain`,
+  `domain-search`, `arch` and `cpu-freq` have no fastfetch equivalent; each config lists
+  them as unmatched.
+- **Before v0.19.0 the pairs were NOT like for like**, although this page said they were:
+  `retch --short` vs `fastfetch -c none`, `retch` vs `fastfetch`, `retch --long` vs
+  `fastfetch -c all`. `-c none` means "load no config" (fastfetch's built-in 20-module
+  default), plain `fastfetch` loads the *user's own* config when one exists, and `-c all`
+  runs every module. None of those is the set of fields retch shows, so the older tables
+  below compare different workloads. They are kept as history, not as a current claim.
+- No FUSE vaults mounted during the run (unmount cryfs/EncFS first — see `NOTES.md` §3);
   same terminal and shell for both tools.
 
 ### Results
@@ -174,7 +159,129 @@ reproducible rather than runner-dependent.
 Median wall-clock time (lower is better); the **Faster** column names the quicker tool and
 by how much. One block per physical machine.
 
+#### AMD Ryzen AI MAX+ 395 — Fedora Linux 44, x86_64 (matched configs)
+
+**Current: retch v0.20.10** · 29 September 2026 · hyperfine `-N` medians (40 runs
+short/default, 20 long, 12 full, 3 warmup) · fastfetch 2.68.1 · **on AC**, `powersave`
+governor, `quiet` platform profile · the matched per-mode configs described above.
+
+| Mode | retch | fastfetch | Faster |
+|------|-------|-----------|--------|
+| short   | 2.62 ms | 2.55 ms  | level (fastfetch by 0.07 ms) |
+| default | 3.91 ms | 14.33 ms | **retch, 3.66×** |
+| long    | 221 ms  | 510 ms   | **retch, 2.30×** |
+| full    | 431 ms  | 519 ms   | **retch, 1.21×** |
+
+What changed between v0.19.0 (below) and v0.20.10, each change measured before and after
+in one sitting and explained in `NOTES.md`:
+
+- `cpu-usage` waits only for what remains of its 200 ms sampling interval after the other
+  probes, not a fixed 200 ms after them (`--long` 404 → 218 ms). The minimum interval is
+  now `--long`'s floor on Linux and macOS.
+- The CPU core string, the interface list and the CPU name moved off the serial path, and
+  probes start before the serial setup so thread wake-up overlaps it (`--short` ~4.0 →
+  ~2.8 ms). `--short` differs from fastfetch by a few tenths of a millisecond, and which
+  one leads varies between sittings and with AC vs battery.
+- The `audio` probe stopped scanning the process table and reading `/proc/asound` codec
+  files, which query the hardware (v0.20.6; default ~6 → ~3.5 ms here, and ~115 ms per run
+  saved on a Raptor Lake SOF laptop).
+- Weather is one request to wttr.in instead of two in sequence (845 → 564 ms), and since
+  v0.20.10 over plain HTTP like fastfetch, dropping the TLS handshake (~570 → ~375 ms). That
+  took `--full` from behind fastfetch to ahead of it. `--full` is still bound by `weather`.
+
+**v0.20.5** · 28 September 2026 · same run counts · **on battery**, `powersave` governor:
+
+| Mode | retch | fastfetch | Faster |
+|------|-------|-----------|--------|
+| short   | 2.88 ms | 2.57 ms  | fastfetch, 1.12× |
+| default | 7.26 ms | 14.54 ms | **retch, 2.00×** |
+| long    | 232 ms  | 514 ms   | **retch, 2.22×** |
+| full    | 642 ms  | 523 ms   | fastfetch, 1.23× |
+
+**v0.19.0** (the first matched run, kept for comparison) · fastfetch 2.69.0:
+
+| Mode | retch | fastfetch | Faster |
+|------|-------|-----------|--------|
+| short   | 3.6 ms  | 2.5 ms  | fastfetch, 1.4× |
+| default | 35 ms   | 12 ms   | fastfetch, 2.9× |
+| long    | 383 ms  | 275 ms  | fastfetch, 1.4× |
+| full    | 1.12 s  | 0.38 s  | fastfetch, 2.9× |
+
+At v0.19.0 **fastfetch was faster in every mode once both tools showed the same fields.**
+Every "retch is faster" figure before that came from comparing different workloads (see
+Methodology).
+
+- **v0.19.0 moved `cpu-usage` to `--long`.** On Linux and macOS it needs two samples at
+  least 200 ms apart, and that wait was ~80% of the default mode: default fell from 271 to
+  35 ms on this machine.
+- **In a fresh `fedora:latest` container on the same laptop** the default mode is level
+  (6.3 vs 6.1 ms), with short 3.6 vs 2.3 ms, long 347 vs 331 ms and full 1.08 vs 0.87 s. So
+  the remaining default-mode gap on bare metal is in probes that find real devices there.
+- macOS is measured below; Windows has not been measured with the matched configs yet.
+
+#### Intel Core i7-1360P + NVIDIA MX550 — Fedora Linux 44, x86_64 (v0.20.19, matched configs)
+
+Dell Inspiron 16 7630 2-in-1, two GPUs (Intel Iris Xe + NVIDIA MX550 render-offload) · 11 October
+2026 · hyperfine `-N` medians (40 runs short/default, 20 long, 12 full, 3 warmup) · fastfetch
+2.68.1 · **on AC**, `powersave` governor, `balanced` platform profile.
+
+| Mode | retch | fastfetch | Faster |
+|------|-------|-----------|--------|
+| short   | 3.32 ms | 5.81 ms  | **retch, 1.75×** |
+| default | 5.78 ms | 19.88 ms | **retch, 3.44×** |
+| long    | 224 ms  | 526 ms   | **retch, 2.35×** |
+| full    | 503 ms  | 597 ms   | **retch, 1.19×** |
+
+- **v0.20.19 fixed `--short` here** (v0.20.18 in the same sitting: 8.42 ms, behind fastfetch).
+  The `gpu` probe read and walked the 1.6 MB `pci.ids` once per GPU, ~4 ms for the Intel
+  iGPU (its entry is near the end of the file) plus ~1.5 ms for the NVIDIA card, whose name
+  the driver then replaced anyway. retch now takes the name udev resolved at boot, reads the
+  NVIDIA driver's name first, and falls back to `pci.ids` only when neither has one. The
+  AMD machine above never paid this: AMD names come from `amdgpu.ids`.
+
+#### Apple M3 Pro — macOS 27.0.1, arm64 (v0.20.20, matched configs)
+
+MacBook Pro (Mac15,6), 12 cores (6P + 6E), 18 GB · **Current: retch v0.20.20** · 14 October
+2026 · hyperfine 2.0.0 `--shell=none` medians (40 runs short/default, 20 long, 12 full, 3
+warmup) · fastfetch 2.70.0 · **on AC** (battery held at 80%, not charging) · the matched
+per-mode configs described above. A second sitting straight after agreed within ~5% in every
+mode, and fastfetch's `--full` did return a public IP and weather.
+
+| Mode | retch | fastfetch | Faster |
+|------|-------|-----------|--------|
+| short   | 6.62 ms | 14.61 ms | **retch, 2.21×** |
+| default | 90.1 ms | 146 ms   | **retch, 1.62×** |
+| long    | 228 ms  | 705 ms   | **retch, 3.09×** |
+| full    | 430 ms  | 708 ms   | **retch, 1.65×** |
+
+- The default mode is bound by `phys-mem` (~83 ms in `RETCH_TIMING=1`), then `audio`
+  (~51 ms) and `display` (~30 ms); every other probe is under 8 ms.
+- `--long` sits on its ~200 ms `cpu-usage` sampling floor (see the Linux block above).
+- The v0.20.15 figures below were taken on battery and these on AC, so compare the ratios
+  rather than the absolute times.
+
+**v0.20.15** · `hyperfine -N`, on battery, fastfetch 2.69.0 with
+`benches/fastfetch/<mode>.jsonc`:
+
+| Mode | retch | fastfetch | Faster |
+|------|-------|-----------|--------|
+| short   | 7.0 ms     | 17.0 ms    | **retch, 2.4×** |
+| default | 108–126 ms | 145–161 ms | **retch, ~1.3×** |
+| long    | 231 ms     | 674 ms     | **retch, 2.9×** |
+| full    | 500 ms     | 751 ms     | **retch, 1.5×** |
+
+- **v0.20.14 fixed the default mode here.** `phys-disk` ran `diskutil` once per whole disk,
+  serially, ~0.2 s a call: ~1 s of the run. It now reads IOKit (0.15 ms); v0.20.13 measured
+  305–322 ms in the same sitting.
+- **v0.20.15 fixed `--short`** (43–46 → 7.0 ms). It was all the `disk` field: the `sysinfo`
+  crate's free-space query (CoreFoundation's "available for important usage", ~9 ms per
+  volume). retch now reads `statfs`, as fastfetch and `df` do, so on macOS "free" no longer
+  counts purgeable space and can read lower than Finder.
+
 #### AMD Ryzen AI MAX+ 395 — Windows 11 Pro (build 26200), x86_64
+
+> **Old methodology.** These tables pair retch with fastfetch's built-in default and
+> `-c all`, not with the same fields. See Methodology above before quoting them.
 
 Re-measured September 2026 · hyperfine with `-N` (no intermediate shell), 15–20 runs after
 warmup, **medians** · fastfetch 2.65.2 · retch v0.17.6. The July 2026 figures for v0.3.50 are
@@ -188,7 +295,7 @@ should not be quoted as current.
 | long (`--long` vs `-c all`)    | 424 ms | 1488 ms | **retch, 3.5×** |
 | full (`--full` vs `-c all`)    | 1314 ms | 1468 ms | **retch, 1.1×** |
 
-**retch is faster than fastfetch in every Windows mode.** `--full` was the last one behind,
+**Under those (unmatched) pairs, retch was faster in every Windows mode.** `--full` was the last one behind,
 and by much more than the v0.13.2 version of this table said: it read 1445 ms against
 1334 ms (1.08×), but re-measured before v0.17.6 it was **3226 ms against 1732 ms (1.86×)**,
 and `--long` had drifted from 286 ms to ~900 ms. Two probes were responsible:
@@ -289,6 +396,10 @@ because it overlaps other probes.
 Measured July 2026 · hyperfine, 10 runs after 3 warmup runs · fastfetch 2.65.2 · retch
 v0.4.3 · no FUSE vaults mounted · `just bench-compare`.
 
+> **Old methodology** (see above): fastfetch here ran its built-in default and `-c all`,
+> not the fields retch shows, so this block is not a like-for-like comparison. The matched
+> Linux figures are in the first block of this section.
+
 | Mode | retch | fastfetch | Faster |
 |------|-------|-----------|--------|
 | short (`--short` vs `-c none`) | 9.5 ms | 16.7 ms | **retch, 1.8×** |
@@ -299,7 +410,7 @@ On Linux — retch's primary target — the concurrent, scoped-thread Rust pipel
 than fastfetch in **every mode**, including `--short`. This is the mirror image of the
 Windows machine above, where a fixed process-startup margin still leaves `--short` behind;
 here retch leads from the smallest invocation on up. Both figures are each tool's own
-default invocation (like-for-like per the methodology above): fastfetch's default and
+default invocation (**not** like for like; see the note above): fastfetch's default and
 `-c all` runs both land near ~1.1 s on this machine — a stable, reproducible cost (σ ≈
 10 ms), driven substantially by the package-manager enumeration its default config performs
 on Fedora — while retch keeps standard mode around ~350 ms and full `--long` diagnostics

@@ -1,13 +1,16 @@
 # Development Setup
 
-To build and contribute to `retch`, ensure you have the following prerequisites installed on your system.
+How to build, test, release and package `retch`. This page gives the rules; the incidents
+behind most of them are written up in `NOTES.md` §7 ("Hard-won lessons") in the main repo.
 
 ## Prerequisites
 - **Rust** (latest stable toolchain)
-- **just** (command runner for checking format, running tests, and compiling documentation)
-- **mandown** ≥ 1.1.1 (required for generating the manual page via `just man` — `cargo install mandown`)
-  - **The version matters, because `just pr` compares your regenerated page against the committed one.** mandown 1.1.1 stopped emitting `.Bl`/`.El` around list items; those are *mdoc* macros and are undefined in `man(7)`, so groff warned twice on every page that carried them. An older mandown re-adds them, so `just man` produces a ~164-line diff and the gate fails — which reads as "my change broke the man page" and is not. Run `cargo install mandown` to update, then regenerate. The rendered output is identical either way; only the warnings differ.
-- **hyperfine** (optional, required for local CLI execution speed benchmarking)
+- **just** (the command runner every workflow below goes through) and **Python 3** (most
+  recipes are Python, so `just check` also runs on a default Windows PATH)
+- **mandown** ≥ 1.1.1 for `just man` (`cargo install mandown`). The version matters: older
+  builds emit `.Bl`/`.El` mdoc macros, which makes `just pr`'s man-page comparison fail with a
+  ~164-line diff that looks like your change broke the page.
+- Optional: **hyperfine** and **fastfetch** for CLI benchmarks, **podman** for the AUR recipes.
 
 ## Nix / NixOS Setup
 
@@ -22,17 +25,18 @@ nix develop
 This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `mandown`, `hyperfine`, and `python3` available. Skip to [Common Just Recipes](#common-just-recipes) once inside.
 
 ## Local Setup
-1. **Clone the Repository:**
+1. **Clone the repository:**
    ```bash
    git clone https://github.com/l1a/retch.git
    cd retch
    ```
-2. **Run one-time repo setup** (installs git hooks):
+2. **Run the one-time setup**, which installs two git hooks:
    ```bash
    just setup
    ```
-   This installs the `post-merge` hook that automatically uploads local benchmark results to the dashboard whenever you merge into `main`. Only needs to be run once per clone.
-3. **Build the Project:**
+   `pre-push` runs `just check` before every push, whatever tool is pushing. `post-merge`
+   uploads a local benchmark run to the dashboard after you merge into `main`.
+3. **Build:**
    ```bash
    cargo build --release
    ```
@@ -42,7 +46,7 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | Recipe | Description |
 |---|---|
 | `just dev` | Full development cycle: setup → fmt → lint → test → build |
-| `just check` | Strict fmt + clippy checks (same as CI) |
+| `just check` | Strict fmt + clippy checks plus every offline guard (same as CI) |
 | `just fmt` | Auto-format code with `cargo fmt` |
 | `just lint` | Run clippy with `-D warnings` |
 | `just test` | Run all tests |
@@ -50,7 +54,7 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just clean` | Remove build artifacts |
 | `just audit` | Run `cargo audit` for known security advisories |
 | `just man` | Regenerate `docs/retch.1` from `docs/retch.1.md` via mandown |
-| `just install` | Install from this checkout: binary + man page + completions |
+| `just install` | Install from this checkout: binary + committed man page + completions |
 | `just install-tag VERSION` | Install a **released tag** — binary, completions and man page all *from that tag* |
 | `just install-man` | Install the man page to the XDG man directory |
 | `just install-completions` | Generate and install completions for six shells |
@@ -64,409 +68,199 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just aur-srcinfo DIR` | Generate `.SRCINFO` beside a **rendered** PKGBUILD in DIR (needs podman) |
 | `just aur-publish VERSION` | Render for a released tag and push to the AUR (asks before publishing) |
 | `just aur-local [VERSION]` | Render and `makepkg -si` locally, without the AUR (Arch only) |
-| `just copr-check` | Verify the COPR spec is still a template recording no version (offline; run by `just check`) |
+| `just copr-check` | Verify the COPR spec is still a template recording no version, and run `copr.yml`'s credentials step (offline; run by `just check`) |
 | `just copr-render` | Print the spec as `.copr/Makefile` will render it (offline) |
 | `just brew-check` | Verify the Homebrew formula is still a template recording no version (offline; run by `just check`) |
 | `just brew-publish VERSION` | Render for a released tag and push to the tap at `l1a/homebrew-retch` (asks first) |
 | `just metadata-check` | Verify every channel's description and licence agrees with `packaging/metadata.toml` (offline; run by `just check`) |
 | `just text-check` | Refuse control characters and carriage returns in tracked text (offline; run by `just check`) |
-| `just wip-check` | Prove `update_wip.py` round-trips `WIP.md`'s CRLF line endings (offline; run by `just check`) |
-| `just github-metadata [--dry-run]` | Set the GitHub repo description and topics from `packaging/metadata.toml`, then read them back (release step 5) |
+| `just wip-check` | Prove `update_wip.py` rewrites only its marked block, and that `WIP.md` is still LF (offline; run by `just check`) |
+| `just bench-check` | Prove the benchmark result parser reads every source and refuses a partial result, and that the fastfetch configs still match `src/fields.rs` (offline; run by `just check`) |
+| `just fastfetch-configs` | Regenerate `benches/fastfetch/*.jsonc` from `src/fields.rs`; run after moving a field between modes |
+| `just github-metadata [--dry-run]` | Set the GitHub repo description and topics from `packaging/metadata.toml`, then read them back |
 | `just pr` | Automated Pre-PR gate — see below |
 | `just open-pr` | Runs `just pr`, then `gh pr create` if it passes — the only sanctioned way to open a PR |
-| `just merge-pr` | Squash-merge, switch to `main`, reset `WIP.md` — see below |
+| `just merge-pr` | Squash-merge, switch to `main`, regenerate `WIP.md`'s state block — see below |
 
-## `just text-check` — control characters and carriage returns
+Test and lint with `--workspace` (`cargo test --workspace`): the root `Cargo.toml` is both the
+`retch-cli` package and the workspace root, so a bare `cargo test` skips `crates/sysinfo`, where
+most of the probing code lives.
 
-Added in v0.17.10. It reads the **bytes** of every tracked text file and refuses any C0 control
-character except tab and newline, plus DEL.
+## Opening and merging a pull request
 
-Two defect classes, both of which this repo had already shipped:
-
-- **A lone control byte from a collapsed backslash.** A double backslash in a command handed to
-  an agent's shell arrives as a single one, so `usr\bin` becomes `usr` + 0x08. `templates/
-  justfile-common.just` carried exactly that, and `crates/sysinfo/src/win_setupapi.rs` carried a
-  worse one: the Win32 device path `\\?\acpi#…` had collapsed **twice** on the same line, into
-  `\?` + BEL + `cpi#…`. That one sits in a `///` comment on a `pub fn`, so it reached the
-  published rustdoc.
-- **A carriage return.** `.gitattributes` pins `* text=auto eol=lf`, and with that attribute set
-  git **normalises a CRLF worktree copy out of its own view** rather than reporting it. Measured
-  on git 2.55.0:
-
-  | asked | answer |
-  |---|---|
-  | `git status --short` | `` M <file>`` |
-  | `git diff` | **nothing** — no hunk, no name, only a stderr warning |
-  | `git add <file>`, then `git status` | **clean**, with every CR still on disk |
-
-  So the drift shows exactly once, as an ` M` with no diff behind it, and the first `git add`
-  erases the only signal while leaving every byte in place. `git ls-files --eol` is the
-  unambiguous oracle (look for `i/lf w/crlf`).
-
-  *v0.17.10 stated this as "`git status` structurally cannot report it", which is wrong; the real
-  mechanism is narrower and worse. Corrected in v0.17.12.*
-
-`WIP.md` is gitignored, so the guard never sees it — which is correct, because its CRLF is
-deliberate and recorded in its own START HERE block. **`just wip-check` is what protects it
-instead**, and it exists because `just merge-pr` was destroying it — see below.
-
-It counts bytes rather than shelling out to `grep`: `grep -c $'\r'` from an agent shell returns
-the file's **line count**, not its carriage-return count.
-
-## `@` inside a shebang recipe — refused since template v5
-
-In a **plain** recipe a leading `@` tells just not to echo the line, and just strips it. In a
-**shebang** recipe just strips nothing: the body goes to the interpreter verbatim, so the `@`
-reaches the shell, which looks for a command literally named `@/usr/bin/python3` and exits 127.
-
-```
-merge-pr: line 847: @/usr/bin/python3: No such file or directory
-error: recipe `merge-pr` failed with exit code 127
-```
-
-`scripts/gate_conformance.py` refuses that shape in **any** recipe, not just the `pr`/`open-pr`/
-`merge-pr` triad — it is a fact about a recipe's shape, not about the gate's behaviour, so it can
-land anywhere.
-
-**It exists because the trap was paid for twice**: rusticprofile `0.2.2`, and retch `v0.17.13` in
-a session where that write-up had already been read. Pointed at those two historical commits the
-guard names all four sites — rusticprofile's `pr`, `merge-pr` and `aur-publish`, and retch's
-`merge-pr` — and is clean on both repos' fixed commits.
-
-**Heredocs are skipped.** A `cat <<'MSG'` block is *data*, so a line of it starting with `@` is a
-literal `@` and not a command. Without that, the check fires on correct code — and a guard that
-fires on correct code gets deleted, taking the real rule with it. The self-test pins all four
-cases: fires on the defect, silent on a plain recipe, silent inside a heredoc, and still fires on
-a defect *after* a heredoc.
-
-**Two version numbers, deliberately.** The block marker (`# >>> COMMON (template v5)`) and each
-helper's own `TEMPLATE_VERSION` move independently, because a helper can change without the block
-changing.
-
-## `just wip-check` — why `merge-pr` was corrupting `WIP.md`
-
-`scripts/update_wip.py` rewrites `WIP.md` on every `just merge-pr`. Until v0.17.12 it read with
-`read_text()` and wrote with `write_text()`, both of which apply universal newlines — so `\r\n`
-became `\n` in memory and was written back as whatever the **platform** prefers.
-
-**The bug was platform-dependent, which is why it survived.** On Windows the round trip is
-invisible, because `write_text` re-translates on the way out; this repo's merges were historically
-cut from a Windows host. The first merge run from Linux converted the entire file: **0 CRLF, 4824
-lone LF**, measured straight afterwards.
-
-The fix reads bytes, picks the terminator by majority, normalises to `\n` for the substitutions
-and re-applies it on write. A naive "just read bytes" fix would still have corrupted two lines:
-both substitutions use `.*`, and in Python's `re` **a dot matches `\r`** — it excludes only `\n` —
-so on un-normalised CRLF text the replacement line comes back LF-terminated.
-
-`just wip-check` runs the script's `--self-test`, which was watched failing against the exact
-pre-fix code. It is a self-test and nothing more, deliberately: `WIP.md` is per-machine and
-untracked, so the guard has to be about the code that rewrites it, not the file's current state.
-
-## The AUR recipes, and why `packaging/aur` is a template
-
-`packaging/aur/PKGBUILD` is a **template**, not a copy of the published package and not a
-publishable file. Its `pkgver` is `@VERSION@` and its `sha256sums` is `('@SHA256@')`;
-`scripts/render_packaging.py` fills both in at publish time, from the tag being released and
-the sha256 of the tarball it downloads. `.SRCINFO` is not tracked at all — it is generated
-from the rendered PKGBUILD.
-
-That shape is the answer to two separate failures.
-
-**First, drift.** The file used to be a "reference copy" that nothing rendered, published or
-checked, and it reached **eleven releases** of lag (0.6.12 in-repo against 0.6.23 published).
-Because the copy was inert, the *live* AUR PKGBUILD kept two man-page defects long after they
-were fixed in the repo — every Arch install got a page footed `$DATE` / `retch $pkgver`.
-v0.7.1 made it a real source with a guard; v0.9.10 and v0.17.2 did the same for the COPR spec
-and the Homebrew formula. Three guards, each comparing four recordings of one fact.
-
-**Second, and this is what v0.17.5 fixed: recording the fact forced a version bump on every
-release.** A checksum cannot be computed before its tag exists, so the bump had to be a
-post-tag commit; that commit had to be a reviewed PR; and `just pr` refuses a `Cargo.toml`
-equal to the last tag, so the PR had to open the *next* version too. `main` was therefore
-always naming a version that had never been released — which is how `just publish` on `main`
-came one command from putting an unreleased `retch-cli 0.17.4` on crates.io.
-
-Writing the fact down **once, at publish time** removes both: there is no copy to drift, and
-no commit to bump.
-
-### Releasing to the AUR
-
-The tag must already exist, because the checksum comes from the release tarball:
+Never call `gh pr create` directly. Always use:
 
 ```bash
-just aur-publish 0.17.5     # downloads the tarball, computes its sha256, renders the
-                            # PKGBUILD, generates .SRCINFO, then pushes (asks first)
+just open-pr          # any args are forwarded to gh pr create
 ```
 
-Nothing is committed afterwards. `just aur-publish` refuses before touching the AUR if the
-rendered pair disagrees, if a sentinel survived the render, or if the AUR is in a maintenance
-window. It answers its confirmation from `AUR_CONFIRM`, an interactive terminal, or piped
-input — so `AUR_CONFIRM=n just aur-publish 0.17.5` is a safe way to exercise every preflight
-check without publishing anything.
+It runs the Pre-PR gate (`just pr`) first and only opens the PR if that passes. `gh` has no hook
+of its own, so this recipe is the one enforcement point that works whatever is driving: a
+human shell, Claude Code, or any other agent. Run `just pr` again before every later push to an
+open PR. It checks, in order:
 
-`just brew-publish` confirms the same three ways, from `BREW_CONFIRM`. **Since v0.17.10 all
-three confirm variables — `PR_CONFIRM`, `AUR_CONFIRM` and `BREW_CONFIRM` — accept `y`.** Until
-then `BREW_CONFIRM` alone required the literal `yes`, and `BREW_CONFIRM=y` aborted the publish;
-in the sibling repo `etr` that happened *after* crates.io and the AUR had already published,
-leaving a partially-released version. If you ever meet that state, re-run the single leg
-(`just brew-publish <version>`) rather than the whole sequence, which would start again from
-crates.io.
+1. you are on a feature branch, not `main`;
+2. `Cargo.toml`'s version is bumped past the last tag (patch for fixes, tests and docs; minor
+   for new user-visible features);
+3. `NOTES.md` has a `## Current State (v<version>)` header for that version;
+4. the regenerated man page matches the committed `docs/retch.1`;
+5. `Cargo.lock` is committed;
+6. `just check` and `cargo test --workspace` pass;
+7. `cargo audit` (advisory only; it never blocks);
+8. a manual checklist you confirm: README, NOTES.md, the wiki, and `docs/retch.md` if flags
+   changed. A non-interactive caller answers it with `PR_CONFIRM=y`, which is the same
+   confirmation as typing `y`, not a bypass. See
+   [AGENTS.md](https://github.com/l1a/retch/blob/main/AGENTS.md) for the full checklist.
 
-### Installing locally without the AUR
-
-`makepkg` refuses `@` in a `pkgver`, so the template cannot be handed to it directly. Render
-first, which one recipe does:
+After the PR is merged:
 
 ```bash
-just aur-local              # last released tag; or: just aur-local 0.17.5
+just merge-pr
 ```
 
-### Never hand-edit `.SRCINFO`
+It refuses if any check failed or none reported, then squash-merges via `gh`, switches to
+`main`, pulls (which fires the `post-merge` benchmark upload), deletes the local branch, and
+regenerates the state block at the top of `WIP.md`. It owns only the lines between
+`<!-- BEGIN merge-pr state … -->` and `<!-- END merge-pr state -->`; hand-written entries are
+yours to update.
 
-It is generated by a real `makepkg --printsrcinfo` running in `archlinux:base-devel` under
-podman, because no development host here runs Arch. The AUR reads `.SRCINFO` for metadata
-while *building* from the PKGBUILD, so a pair that disagrees does not fail loudly — the AUR
-advertises one version and builds another, and the first person to find out is a user whose
-install broke. That comparison now happens inside `just aur-publish`, on the bytes about to
-be pushed, rather than against a committed copy of them.
+The repo squash-merges with the **branch commit's message**, not the PR body, so fix a commit
+message by amending the commit. On a multi-commit branch the bodies are concatenated, so put
+trailers on the last commit only.
 
-### The four packaging guards
+## Guards worth knowing
 
-`packaging/aur/PKGBUILD`, `packaging/copr/retch.spec` and `packaging/homebrew/retch.rb` are
-templates that record **no released version**, and `just check` asserts exactly that, via
-`aur_check.py`, `copr_check.py` and `brew_check.py`. `render-check` is the fourth: it runs
-`render_packaging.py`'s self-test, because the renderer is the single implementation behind
-all three and the piece that has to *refuse* — a substitution that matched nothing, a
-sentinel that survived, a checksum that is not a real digest.
+Everything below runs in `just check`.
 
-That is a smaller claim than the guards used to make, about a stronger property. They used
-to compare four recordings of one fact against each other and treat "trailing `Cargo.toml`"
-as normal, "ahead" as a defect. Now there is one recording, made at publish time, so the
-drift they hunted is unrepresentable rather than detected.
+- **`text-check`** reads the bytes of every tracked text file and refuses C0 control
+  characters (except tab and newline), DEL and carriage returns. Both have shipped here: a
+  double backslash typed into an agent's shell arrives as a single one (`usr\bin` became `usr`
+  + 0x08), and with `.gitattributes` pinning `eol=lf`, git hides a CRLF working copy after the
+  first `git add`. To see line endings, ask `git ls-files --eol` (look for `i/lf w/crlf`), not
+  `git status`.
+- **`wip-check`** proves `update_wip.py` touches only its marked block, and that `WIP.md` is
+  still LF. `WIP.md` is gitignored, so `.gitattributes` and `text-check` cannot see it. If it
+  fails, repair the file **in place**, never through a temp file in `/tmp`: on this project's
+  Syncthing hosts that carries an SELinux label the sync container cannot read, and the whole
+  shared folder stops syncing.
+  ```bash
+  python3 -c "from pathlib import Path; p=Path('WIP.md'); p.write_bytes(p.read_bytes().replace(bytes([13,10]), bytes([10])))"
+  ```
+- **`standard-check`** runs the vendored install helpers' self-tests and
+  `scripts/gate_conformance.py`, which refuses a leading `@` in a **shebang** recipe. In a plain
+  recipe just strips the `@`; in a shebang recipe it reaches the shell as a command named
+  `@/usr/bin/python3` and exits 127. Heredocs are skipped, since a line of data may start with
+  `@`.
+- **`bench-check`**, **`metadata-check`** and the four packaging guards are covered in their
+  own sections below.
 
-Neither check that mattered was dropped, they moved to where they can act:
+## Releasing
 
-* the AUR **pair comparison** runs inside `just aur-publish` (`aur_check.py --dir`), on the
-  rendered files being pushed;
-* **newest `%changelog` entry matches `Version:`** moved into the renderer, which writes both
-  in one pass, so they cannot disagree.
-
-The expensive halves run in CI: the `aur` job renders for the last released tag, re-derives
-that tarball's sha256 and builds with real `makepkg`; `copr` builds the SRPM twice (once under
-mock's environment); `brew` renders, installs from source on a macOS runner, runs
-`brew audit --strict`, and inspects the payload. **Rendering is what CI now verifies** — a
-committed checksum could only ever be wrong invisibly until someone installed from the AUR,
-whereas a renderer that produces a wrong one fails in CI.
-
-**What the `brew` job does NOT prove:** it stages the formula in a `brew tap-new` *local*
-tap, which bypasses Homebrew 6.0's trust gate for third-party taps. So it verifies the
-formula builds, installs and works — not that a user can `brew tap l1a/retch` without
-first running `brew trust`. That requirement is a documentation matter, covered in
-[Getting Started](Getting-Started). A local tap is still the right thing to test, because
-it exercises the formula in the pull request rather than whatever is already published.
-
-### What each layer actually proves
-
-| layer | proves | needs |
-|---|---|---|
-| `just render-check` | the renderer still substitutes, and still refuses | nothing (pure Python) |
-| `just aur-check` | the PKGBUILD still records no version and no checksum | nothing (pure Python) |
-| `just aur-publish` | the computed checksum matches the real tarball, and the rendered pair agrees | network + podman |
-| CI `aur` job | the render is correct for the last released tag, the PKGBUILD builds, and the packaged man page is right | GitHub Actions |
-
-**The CI job runs behind a `paths` filter, so "CI was green" is not the same as "CI checked
-the packaging."** It looks at a PR only when that PR touches something that can affect
-packaging: `packaging/**`, any `*.rs`, `Cargo.toml`/`Cargo.lock`, the flake, the workflow
-itself, or — since v0.9.6 — the **`Justfile`**, where the `aur-*` recipes live. That last one
-was a real hole rather than a theoretical one: a fix to the `aur-srcinfo` recipe that
-regenerated a byte-identical `.SRCINFO` (#203) touched only the `Justfile`, matched no filter
-in any workflow, and reported green having never been looked at. `scripts/render_packaging.py`
-is in the filter for the same reason, and a stronger one: `scripts/*_check.py` does not match
-it, and it writes the files that actually get published.
-
-Note what the job does and does not do. It renders the PKGBUILD for the last released tag,
-re-derives that tarball's sha256, reads the rendered file back, runs `makepkg -s`, and
-inspects the packaged man page. It does **not** run `just`, `aur-srcinfo` or `aur-check` —
-there is no `just` and no podman in that container, so `.SRCINFO` generation is not exercised
-there. It proves the render and the build; the pair check belongs to `aur-publish`.
-
-There is deliberately no local `aur-verify` recipe (rusticprofile has one) because retch's CI
-runs a real `makepkg` and asserts the packaged man page whenever a PR can affect packaging.
-
-## Releasing: no packaging commit, and no version bump
-
-Nothing in the repository records a released version, so a release edits no files:
+A release edits no files. Nothing in the repository records a released version: the packaging
+files are templates filled in at publish time, and `main` sits **at** the released version
+until the next PR bumps it.
 
 ```bash
-git tag -a vX -m '...' --cleanup=verbatim && git push origin vX
-                             # CI builds the GitHub Release; copr.yml rebuilds COPR and
-                             # pushes the COPR project page text
-just publish                 # crates.io; refuses unless HEAD is the tag for Cargo.toml
-just aur-publish X           # renders + pushes to the AUR (needs podman)
-just brew-publish X          # renders + pushes to the Homebrew tap
-just github-metadata         # the repo's About box, from packaging/metadata.toml
+cargo owner --list retch-cli     # proves the crates.io token first; an expired one fails at upload
+git tag -a vX -F <message-file> --cleanup=verbatim && git push origin vX
+                                 # CI builds the GitHub Release; copr.yml rebuilds COPR and
+                                 # pushes the COPR project page text
+just publish                     # crates.io; refuses unless HEAD is the tag for Cargo.toml
+just aur-publish X               # renders + pushes to the AUR (needs podman)
+just brew-publish X              # renders + pushes to the Homebrew tap
+just github-metadata             # the repo's About box, from packaging/metadata.toml
 ```
 
-### Channel text is part of each channel's publish
+- **`--cleanup=verbatim` matters.** With `-F`, git's default strips every line starting with
+  `#`, so a heading like `#281 — …` silently disappears. Word headings as `PR #281` and compare
+  the tag message with what you meant before pushing it.
+- **The confirm variables** `PR_CONFIRM`, `AUR_CONFIRM` and `BREW_CONFIRM` all accept `y`.
+  `AUR_CONFIRM=n just aur-publish X` runs every preflight check without publishing.
+- **If one leg fails partway**, re-run just that leg (`just brew-publish X`), not the whole
+  sequence, which would start again at crates.io.
+- **Verify each channel from the channel**, not from the publish command's exit code: install
+  the crate into a throwaway root and run it, read the AUR's git repo (its web API lags), and
+  check COPR per chroot through its API.
+- `PUBLISH_ANY_REF=1` overrides `just publish`'s HEAD-is-the-tag guard, deliberately.
 
-Every channel shows users a description and a licence. `packaging/metadata.toml` is the one
-place they are written: the one-line summary, the Homebrew `desc`, the SPDX licence, the GitHub
-description and topics, and the COPR project page's description and instructions
-(`packaging/copr/project-*.md`).
+### Channel text
 
-* **Text an artifact carries** — the crates.io description and README, the AUR `pkgdesc`, the
-  RPM's `Summary`/`%description`, the tap's `desc`, the Nix descriptions — ships with that
-  channel's own publish step. `just check` (`metadata-check`, also a `packaging.yml` job) fails
-  when any of those copies drifts from `metadata.toml`.
-* **Text that lives on the service** — the COPR project page and GitHub's About box — was never
-  touched by any release step, which is how both went stale (the COPR page quoted one machine's
-  benchmark numbers from an old release; GitHub and the flake named two of the four output
-  modes). `copr.yml` now pushes the COPR page on every tag, and `just github-metadata` sets the
-  About box and reads it back.
+Every channel shows a description and a licence. `packaging/metadata.toml` is the one place
+they are written: the one-line summary, the Homebrew `desc`, the SPDX licence, the GitHub
+description and topics, and the COPR project page (`packaging/copr/project-*.md`). Text an
+artifact carries ships with that channel's publish step, and `metadata-check` fails when any
+copy drifts. The COPR page is pushed by `copr.yml` on each tag, and the About box by
+`just github-metadata`.
 
 The guard proves the copies **agree**, not that they are **true**. Before tagging, read the
-READMEs and these files for claims that are no longer right: the v0.17.9 review found a README
-flag that does not exist (`--ascii-only`), a `retch-sysinfo` example on crates.io that did not
-compile (it is now a doctest), and a Nix derivation declaring `gpl3Only` for a
-GPL-3.0-or-later project.
+READMEs and these files for claims that are no longer right.
 
-`main` then sits **at** the released version until the next feature PR bumps it — which is
-what makes `just publish` on `main` correct, and its HEAD-is-the-tag guard is what enforces
-that rather than trusting it. `PUBLISH_ANY_REF=1` overrides the guard deliberately.
+## Packaging
 
-> **How this used to work, because old commits refer to it.** Releases up to v0.9.10
-> committed the packaging bump straight to `main`, on the documented belief that a PR was
-> impossible because `just pr` hard-fails once `Cargo.toml` equals the last tag. That belief
-> was wrong and survived five releases: step 2 of the gate is an *equality test against the
-> last tag*, not "did this PR bump anything". v0.9.12 turned the bump into a normal gated PR
-> (`just post-release`), and v0.17.5 removed the bump entirely by making the packaging
-> record no version at all. `just post-release`, `aur-bump`, `copr-bump` and `brew-bump` no
-> longer exist.
+### Templates, not copies
 
-## The COPR spec, and the compromises it names
+`packaging/aur/PKGBUILD`, `packaging/copr/retch.spec` and `packaging/homebrew/retch.rb` record
+**no released version**. Their version and checksum are `@VERSION@`/`@SHA256@`, filled in by
+`scripts/render_packaging.py` at publish time from the tag and the sha256 of the tarball it
+downloads. `.SRCINFO` is not tracked; it is generated from the rendered PKGBUILD.
 
-`packaging/copr/retch.spec` is the third packaging target, beside `packaging/aur` and
-`packaging/nixpkgs`. It is written for a COPR project with **"Enable internet access during
-builds" ON**, so `cargo build` resolves crates.io at build time and there is no vendor
-tarball. Two consequences follow, and both are commented in the spec itself:
+This replaced in-repo copies that each recorded the version. They drifted (the PKGBUILD once
+sat eleven releases stale while CI was green), and because a checksum only exists after its
+tag, recording it forced a post-release commit and a version bump on every release. With one
+recording made at publish time, there is nothing to drift and nothing to bump.
 
-- **`--locked` is load-bearing.** With network access and no vendoring it is the only thing
-  pinning what gets resolved to what was actually tested. `Cargo.lock` is format 4 with 247
-  packages. Never drop it.
-- **This will not build in koji.** Fedora proper requires offline builds, so shipping there
-  would need a vendor tarball as `Source1` **and** `rusqlite`'s `bundled` feature replaced
-  with system sqlite. COPR is the endpoint; those are known, named compromises.
+The four offline guards assert that property: `aur-check`, `copr-check` and `brew-check` that
+each template still records no version, and `render-check` that the renderer still substitutes
+**and still refuses** (a substitution that matched nothing, a sentinel that survived, a
+checksum that is not a real digest).
 
-`Version:` is `@VERSION@`, and `Source0` is the local `%{name}-%{version}.tar.gz`.
-`.copr/Makefile` renders the version from `Cargo.toml` and builds that tarball from the
-checkout COPR cloned, so the spec needs neither a published tag nor a network fetch for its
-source. It used to pin the last released tag, for the same reason the PKGBUILD's `pkgver`
-did — and that is what forced a post-tag commit, and therefore a version bump, on every
-release (see *Releasing*, above).
+### AUR
 
-Building the source from the checkout has a second effect worth more than the bump it
-removed: **a pull request can build its own SRPM.** While `Source0` pinned a released tag,
-the `copr` CI job could only ever build the *previous* release's source.
+The tag must exist first, because the checksum comes from its tarball. `just aur-publish X`
+downloads it, renders the PKGBUILD, generates `.SRCINFO`, checks the pair agrees, and pushes.
+It refuses before touching the AUR if the pair disagrees, a sentinel survived, or the AUR is in
+a maintenance window. To install locally without the AUR, `just aur-local` renders for the last
+released tag and runs `makepkg -si` (`makepkg` refuses the template's `@` directly).
 
-### Building it locally without rpmbuild
+**Never hand-edit `.SRCINFO`.** It is generated by a real `makepkg --printsrcinfo` in an
+`archlinux:base-devel` container, since no development host here runs Arch. The AUR reads
+metadata from `.SRCINFO` but builds from the PKGBUILD, so a mismatched pair fails quietly: the
+AUR advertises one version and builds another.
 
-No development host here has `rpmbuild` or `mock` (`copr-cli` **is** now installed on
-irulan, as of 2026-09-01), so the spec is exercised in a container, the same way `.SRCINFO`
-is generated:
+### Homebrew
 
-```bash
-podman run --rm -v "$PWD/packaging/copr:/spec:ro,z" fedora:latest bash -c '
-  dnf -y install rpm-build rpmdevtools dnf-plugins-core
-  rpmdev-setuptree && cp /spec/retch.spec ~/rpmbuild/SPECS/
-  spectool -g -R ~/rpmbuild/SPECS/retch.spec
-  dnf -y builddep ~/rpmbuild/SPECS/retch.spec
-  rpmbuild -ba ~/rpmbuild/SPECS/retch.spec'
-```
+`just brew-publish X` renders the formula and pushes it to the tap. The formula builds from
+source; there is deliberately no bottle. The CI `brew` job installs the formula from a *local*
+tap, which bypasses Homebrew 6.0's trust gate, so it proves the formula builds and works, not
+that `brew tap l1a/retch` works without `brew trust` (that is covered in
+[Getting Started](Getting-Started)).
 
-Note the mount is **`:z`, never `:Z`** — uppercase assigns a fresh private MCS category pair
-that would permanently relabel the directory, and this repo lives under a Syncthing folder
-whose own container then could not scan it.
+### COPR
 
-### Two traps that are specific to inspecting an RPM
+`packaging/copr/retch.spec` is written for a COPR project with **"Enable internet access during
+builds" on**, so `cargo build` resolves crates.io at build time with no vendor tarball:
 
-Both cost a debugging cycle here, and both are checkers failing while the package was correct.
+- **`--locked` is load-bearing.** It is the only thing pinning resolution to what was tested.
+- **It will not build in koji.** Fedora proper needs offline builds, which would mean a vendor
+  tarball as `Source1` and system sqlite instead of `rusqlite`'s `bundled` feature. COPR is the
+  endpoint.
 
-- **rpm compresses man pages**, so the packaged path is `usr/share/man/man1/retch.1.gz`. A
-  `%files` entry or an assertion naming the uncompressed `retch.1` reports it missing exactly
-  when it is present. The spec uses `retch.1*`. This is the `zipman` trap from the `aur` CI
-  job in RPM form.
-- **The `fedora` container image sets `tsflags=nodocs`**, so `dnf install` of the built
-  package silently skips the man page and a check against the installed path reports it
-  missing. Read the payload with `rpm2cpio` instead, or install with `--setopt=tsflags=`.
+`Version:` is `@VERSION@` and `Source0` is the local `%{name}-%{version}.tar.gz`: `.copr/Makefile`
+renders the version from `Cargo.toml` and builds the tarball from the checkout COPR cloned. So a
+pull request can build its own SRPM.
 
-### Build flags: use Fedora's, and let rpm produce debuginfo
+**Rebuilds are triggered by the tag.** `.github/workflows/copr.yml` runs on a `v*` tag (or by
+hand), and three guards keep it honest:
 
-The spec exports `RUSTFLAGS="%{build_rustflags}"` — Fedora's own flags, from
-`rust-srpm-macros`:
+- it refuses to build unless `Cargo.toml` equals the tag, so it cannot publish an unreleased
+  version;
+- `copr-cli buildscm --commit <tag>` builds that exact commit, not whatever `main` is by the
+  time COPR clones;
+- missing COPR secrets **fail** the run on `l1a/retch` (since v0.20.9); only a fork skips.
+  `copr_check.py --self-test` runs the real step to hold both halves.
 
-```
--Copt-level=3 -Cdebuginfo=2 -Ccodegen-units=1 -Cstrip=none -Cforce-frame-pointers=yes --cap-lints=warn
-```
-
-That buys distro hardening and codegen policy the spec would otherwise ignore, and the
-`-Cdebuginfo=2 -Cstrip=none` half is what makes rpm's debuginfo extraction work at all. A
-stock Rust release build emits no DWARF, so rpm finds nothing and the build dies on an empty
-debuginfo package — which is why an earlier version of this spec used
-`%global debug_package %{nil}` plus a hand-written `strip`. Both are gone.
-
-**This does not ship a debug build**, which is the natural worry and the wrong one.
-`-Copt-level=3` is in the same flag set; rpm moves the symbols out into `retch-debuginfo`
-and `retch-debugsource` and strips the binary in the main package. Verified after the
-change: `file` reports the shipped `/usr/bin/retch` as `stripped`, with zero `.debug_info`
-sections, and the main package is *smaller* than the hand-stripped one was.
-
-`rust-packaging`'s `%cargo_prep` / `%cargo_build` are deliberately **not** used. They assume
-Fedora's offline, vendored-dependency workflow and write a cargo config with `offline =
-true`, which fights the network-enabled build this spec is designed around. They are also
-not installed on the development hosts here — only `rust-srpm-macros` is, so `%{cargo_prep}`
-expands to nothing and would fail silently. Take the flags, not the machinery.
-
-The two rpmlint errors that remain are spelling false-positives on `fastfetch` and
-`neofetch`, which are the actual project names.
-
-### Rebuilding COPR: the trigger is the tag (and why it used to be a commit)
-
-`.github/workflows/copr.yml` rebuilds the COPR package when a `v*` tag is pushed, and pins
-the build to that tag with `copr-cli buildscm --commit <tag>`.
-
-A tag trigger used to be **wrong**, and the reasoning is worth keeping because it explains
-what changed. The spec pinned `Version:` to the last *released* tag, so it could only be
-bumped after that tag existed:
-
-| step | what the spec said |
-|---|---|
-| tag `vX` pushed | the **previous** version |
-| release workflow runs, release published | the **previous** version |
-| packaging bump committed to `main` | **`vX`** |
-
-A tag-triggered rebuild fired on the first two rows and rebuilt the version COPR already had,
-so the only event that meant "there is something new" was the commit on the third row.
-
-Row three no longer exists. `.copr/Makefile` renders the version from `Cargo.toml`, so at the
-moment `vX` is pushed the tree *is* what `vX` names — the tag is the event. Two guards keep
-that honest:
-
-* the workflow **refuses to build unless `Cargo.toml` equals the tag**, so a rebuild while
-  `main` is ahead of the last release cannot publish an unreleased NEVRA; and
-* `buildscm --commit <tag>` builds that exact committish, rather than `build-package`'s
-  stored `main`. That also closes a race the old trigger had: a merge landing in the minute
-  after a tag push would otherwise make COPR clone a tree ahead of the release.
-
-The paths filter is gone with the packaging commit. A push to `main` touching
-`packaging/copr/**` now means someone edited the template, which the PR-triggered `copr` job
-in `packaging.yml` already verifies by building an SRPM.
-
-### One-off setup, and why an uploaded SRPM cannot auto-rebuild
-
-A package first built from an uploaded `.src.rpm` has `source_type='upload'` and
-`auto_rebuild: False`. There is no source for COPR to re-fetch, so no webhook and no
-`build-package` can act on it. Convert it once:
+**One-off setup.** A package first built from an uploaded SRPM cannot auto-rebuild. Convert it
+once:
 
 ```
 copr-cli edit-package-scm kentobias/retch --name retch \
@@ -474,43 +268,24 @@ copr-cli edit-package-scm kentobias/retch --name retch \
   --commit main --method make_srpm --webhook-rebuild off
 ```
 
-**Two flags are easy to get wrong here, and both were wrong in the first version of this
-page.** It is `--method make_srpm`, not `--type` — `--type` selects the *versioning tool*
-and only accepts `git` or `svn`. And **no `--subdir`**: COPR runs `.copr/Makefile` from the
-repository root, and that Makefile refers to `packaging/copr/retch.spec` relative to the
-root, so pointing COPR at a subdirectory breaks it. Check `copr-cli edit-package-scm --help`
-rather than trusting a remembered invocation.
+It is `--method make_srpm`, not `--type` (which picks the version-control tool), and there is
+**no `--subdir`**: COPR runs `.copr/Makefile` from the repository root. `--webhook-rebuild off`
+is deliberate, because `copr.yml` starts rebuilds on the tag, and COPR's own webhook would
+rebuild on every push as well. Check `copr-cli edit-package-scm --help` rather than a
+remembered invocation.
 
-`make_srpm` runs `.copr/Makefile`, which fetches `Source0` and builds the SRPM explicitly,
-rather than relying on `rpkg`'s handling of remote sources. `--webhook-rebuild off` is
-deliberate: the rebuild is driven by GitHub Actions on a path filter, and leaving COPR's own
-webhook on as well would double-trigger and rebuild on every unrelated push.
-
-### COPR runs the Makefile inside MOCK, and a container does not reproduce that
-
-This cost a failed build. `.copr/Makefile` originally ran `rpmdev-setuptree` and copied the
-spec into `$(HOME)/rpmbuild/SPECS`. That is correct in a plain container — and wrong on COPR,
-because **mock redefines rpm's `%{_topdir}` to `/builddir/build`**, so the directory never
-existed and the build died with `cp: cannot create regular file
-'/builddir/rpmbuild/SPECS/': No such file or directory`.
-
-The local test had been described as "exactly what COPR runs". It was exactly the *command*
-and not the *environment*, and the environment held the only difference that mattered.
-
-The Makefile now depends on neither `%{_topdir}` nor `$(HOME)` — it passes `_sourcedir` and
-`_srcrpmdir` explicitly with `--define`, so nothing can relocate them.
-
-**Test it both ways.** The second run is the one with diagnostic value:
+**COPR runs the Makefile inside mock**, which sets `HOME=/builddir` and moves rpm's `%{_topdir}`
+to `/builddir/build`. A plain container does not reproduce that, so test both environments, each
+in a fresh container:
 
 ```bash
-# happy path -- catches a Makefile that hardcodes /builddir/build, which would work on
-# COPR and break every development box
+# happy path
 podman run --rm -v "$PWD:/src:ro,z" fedora:latest bash -c '
   dnf -y install make rpm-build rpmdevtools
   cp -r /src /work && cd /work && mkdir -p /tmp/out
   make -f .copr/Makefile srpm outdir=/tmp/out'
 
-# mock's environment -- BOTH variables, in a FRESH container
+# mock's environment: BOTH variables
 podman run --rm -v "$PWD:/src:ro,z" fedora:latest bash -c '
   dnf -y install make rpm-build rpmdevtools
   cp -r /src /work && cd /work && rm -rf .copr-sources
@@ -520,239 +295,143 @@ podman run --rm -v "$PWD:/src:ro,z" fedora:latest bash -c '
   make -f .copr/Makefile srpm outdir=/tmp/out'
 ```
 
-> **Corrected 2026-09-01 (v0.9.10) — the version of this recipe published here until now
-> could not fail.** It set `%_topdir` alone, leaving `HOME=/root`. Under those conditions the
-> **pre-fix Makefile passes**: `rpmdev-setuptree` simply builds its tree wherever `_topdir`
-> points, and the copy into `$(HOME)/rpmbuild/SPECS` still succeeds. Reproducing the real
-> failure needs **`HOME=/builddir` as well**, because `/builddir/rpmbuild/SPECS` is the path
-> the error message actually names. It also needs a **fresh container**: reusing one lets the
-> happy-path run leave `/root/rpmbuild` behind for the second run to find, which hides the
-> failure a second way.
->
-> Verified by reconstructing the pre-fix Makefile from commit `a606bbe` and watching it die
-> with the exact production message, then confirming the current one passes under the
-> identical condition. A regression test nobody has watched fail is not yet a regression test.
+Mount with **`:z`, never `:Z`**: uppercase gives the directory a private SELinux category, and
+this repo lives in a Syncthing folder whose own container then cannot read it. CI's `copr` job
+runs both builds on every PR that can affect packaging.
 
-**Since v0.9.10 this runs in CI**, so it is no longer something to remember to do by hand —
-see the layers table below.
+Other spec details, each commented in the spec itself:
 
-### The template guard: `just copr-check` and the `copr` CI job
+- **Build flags:** it exports Fedora's own `RUSTFLAGS="%{build_rustflags}"`. Their
+  `-Cdebuginfo=2 -Cstrip=none` half lets rpm produce `-debuginfo` packages; the shipped binary
+  is still an optimised, stripped release build. `%cargo_prep`/`%cargo_build` are not used,
+  because they assume Fedora's offline, vendored workflow.
+- **Install paths** use `%{bash_completions_dir}`, `%{zsh_completions_dir}` and
+  `%{fish_completions_dir}`.
+- **Optional runtime tools** are `Recommends` (light: `chafa`, `curl`, `iproute`, `dmidecode`)
+  or `Suggests` (the desktop stack), never `Requires`, since a missing tool only makes a field
+  absent. Establish package names with `dnf repoquery`, not memory.
+- **Inspecting an RPM:** rpm compresses man pages (`retch.1.gz`, so match `retch.1*`), and the
+  `fedora` container image sets `tsflags=nodocs`, so `dnf install` there silently skips the man
+  page. Read the payload with `rpm2cpio` instead.
 
-`Version:` used to be bumped by a human, at release time, in a separate commit, and until
-v0.9.10 nothing checked the result — the exact construct, and the exact missing guard, that
-let `packaging/aur/PKGBUILD` sit **eleven releases** stale while CI stayed green. Since
-v0.17.5 there is no recorded version to check, so `scripts/copr_check.py` asserts the
-property that makes drift impossible instead. All offline:
-
-1. `Version:` is exactly `@VERSION@` — an equality test, not "contains a sentinel": a spec
-   carrying `Version: 0.17.3` and a `@VERSION@` in a comment would pass the weaker one.
-2. No other preamble tag records a version number. Prose in `%description` is ignored, which
-   is the negative case that keeps the check usable.
-3. `Source0` is the local `%{name}-%{version}.tar.gz`. A URL would put the dependency on a
-   published tag back.
-4. `cargo build` still passes `--locked`. With internet-enabled COPR builds and no vendor
-   tarball it is the only thing pinning resolution; before this it was a comment saying
-   "Never drop it", which is not a guard.
-5. `%files` still carries `%license LICENSE NOTICE`. `%doc` can be stripped; `%license`
-   cannot, and NOTICE holds the MIT attribution for the adapted Fastfetch logos.
-6. The newest `%changelog` entry is real history, not a sentinel — the renderer *prepends*
-   the entry for the version it renders, so a sentinel here would yield two entries for one
-   version.
-
-The old "newest `%changelog` entry matches `Version:`-`Release:`" check was not dropped: it
-moved into `render_packaging.py`, which writes both in one pass, so they cannot disagree.
-
-It **parses** the spec rather than calling `rpmspec`, for two reasons: `rpmspec` does not
-exist on Windows or macOS, where `just check` is expected to run, and it *expands macros* —
-which would make a hardcoded `Source0` and a `%{version}` one indistinguishable.
-
-### What each layer actually proves (COPR)
+### What CI checks
 
 | layer | proves | needs |
 |---|---|---|
-| `just copr-check` | the spec still records no version and builds from the checkout | nothing (pure Python) |
-| `just copr-render` | what the rendered spec actually says | nothing (pure Python) |
-| CI `copr` job | the SRPM builds **from the PR's own source**, in a plain environment **and** under mock's | GitHub Actions |
-| COPR itself | the RPM builds, `%check` passes, on 4 chroots | a `v*` tag |
+| `just render-check`, `aur-check`, `copr-check`, `brew-check` | the templates record no version, and the renderer still refuses bad input | nothing (pure Python) |
+| `just aur-publish` | the checksum matches the real tarball, and the rendered PKGBUILD/`.SRCINFO` pair agrees | network + podman |
+| CI `aur` job | the render for the last released tag is right, it builds with `makepkg`, and the packaged man page is right | GitHub Actions |
+| CI `copr` job | the SRPM builds from the PR's own source, plainly and under mock's environment | GitHub Actions |
+| CI `brew` job | the formula builds, installs and passes `brew audit --strict` on macOS | GitHub Actions |
+| COPR itself | the RPM builds and `%check` passes on all four chroots | a `v*` tag |
 
-The CI job deliberately builds the **SRPM**, not the RPM: COPR already does the full
-~6-minute build on every release, so what CI adds is a signal *before* merge, which is the
-thing COPR cannot give. Since `Source0` became a local archive it builds the pull request's
-own source rather than the previous release's.
-
-**`.copr/**` is in `packaging.yml`'s `pull_request` paths filter as of v0.9.10, and its
-absence was a real hole.** `copr.yml` watches `.copr/**`, but only on *push to main* — so a
-PR touching only `.copr/Makefile` was verified by nothing at all. That is how the v0.9.9 bug
-described above reached `main` and failed on COPR rather than in CI. It is the same hole
-v0.9.6 closed for the `Justfile`, one directory over.
-
-### Install paths: use the macros, and check the convention against the population
-
-The spec installs to `%{bash_completions_dir}`, `%{zsh_completions_dir}` and
-`%{fish_completions_dir}` rather than hardcoded paths, so a future Fedora relocation is
-followed automatically. All three directories are owned by `filesystem`.
-
-Naming is where a small sample misleads. `ripgrep`, `fd-find` and `bat` all install
-`<cmd>.bash`, which makes a bare `retch` look wrong. Across the whole directory it is the
-reverse: **1382 completion files, only 10 use a `.bash` suffix** — `git`, `dnf`,
-`systemctl`, `ssh`, `flatpak` and `chezmoi` all use the bare command name, and
-bash-completion's loader accepts either form. All 69 files in `zsh/site-functions` are
-`_`-prefixed, and fish uses `<cmd>.fish`. Check the population, not three packages.
-
-### Optional runtime dependencies
-
-Every external binary retch probes is optional — a missing one makes the field absent, never
-an error — so none is a hard `Requires`. They are split between `Recommends` (light:
-`chafa`, `curl`, `iproute`, `dmidecode`) and `Suggests` (the desktop stack), because dnf
-installs `Recommends` by default and dragging NetworkManager, bluez and xrandr onto a server
-install would be obnoxious. Establish these with `dnf repoquery`, not from memory: `xrandr`
-is its own package rather than part of `xorg-x11-server-utils`, **`wireless-tools` no longer
-exists in Fedora 44** (so `iwgetid` is not listed), and `zpool` is not packaged in Fedora at
-all.
+**"CI was green" is not "CI checked the packaging."** `packaging.yml` runs only for PRs touching
+something that can affect packaging: `packaging/**`, `.copr/**`, any `*.rs`,
+`Cargo.toml`/`Cargo.lock`, the flake, the `Justfile`, `scripts/*_check.py`,
+`scripts/render_packaging.py`, and the `packaging.yml` and `copr.yml` workflows.
 
 ## The install recipes, and the shared standard
 
-`just install` installs three things, and the dependency chain is the point: **`cargo install` on
-its own replaces only the binary**, leaving the man page and completions at whatever version last
-ran their recipe. A machine in this project's fleet was found running a current binary beside a man
-page eleven releases old, with nothing reporting it.
+`cargo install` on its own replaces only the binary, leaving the man page and completions at
+whatever version last installed them. The recipes install all three together:
 
-Use **`just install-tag 0.6.20`** to install a release. It makes all three artefacts agree, which a
-hand-typed `cargo install --git --tag` does not:
+| | binary | completions | man page |
+|---|---|---|---|
+| `just install` | this checkout | generated by that binary | the committed `docs/retch.1` |
+| `just install-tag X` | `cargo install --git --tag vX` | generated by that binary | `git show vX:docs/retch.1` |
 
-| artefact | source |
-|---|---|
-| binary | `cargo install --git --tag` — never `--path` |
-| completions | **the installed binary**, so they cannot disagree with its CLI |
-| man page | **the tag itself** (`git show v<version>:docs/retch.1`), not your working tree |
+`install-tag` deliberately does not reuse `install-man`/`install-completions`, which read the
+working tree and would pair a tag's binary with the checkout's man page.
 
-It deliberately does *not* depend on `install-man`/`install-completions`, which work from the
-checkout — reusing them would pair a tag's binary with the worktree's man page.
+**Where completions go.** `scripts/install_completions.py` writes six shells' completions to
+their per-user XDG locations, with measured exceptions:
 
-### Where completions actually go, and why two of these are non-obvious
+- **nushell on Windows** reads only `%APPDATA%\nushell\autoload`, never `~/.config/nushell`.
+- **PowerShell on Windows** loads `$PROFILE` (under `Documents\PowerShell`, which OneDrive can
+  redirect). The helper still writes the XDG path but reports it as `NOT ACTIVE`.
+- **zsh** reads completions only from directories on `fpath`. The helper asks an *interactive*
+  zsh whether `~/.local/share/zsh/site-functions` is on it and, if not, prints the line to add.
+- The helper takes a command **name**, never a path; a path used to make it overwrite the binary
+  with its own completion script. Use `just install-completions`, or
+  `python3 scripts/install_completions.py retch --from-path`.
 
-`scripts/install_completions.py` writes six shells' completions to XDG locations, with two
-exceptions that are measured rather than assumed:
-
-- **nushell on Windows reads only `%APPDATA%\nushell\autoload`** -- one entry -- and never
-  `~/.config/nushell/autoload`, whatever `XDG_CONFIG_HOME` says. Until v0.6.20 the helper wrote to
-  the XDG path, printed the path it had written, and delivered nothing.
-- **PowerShell on Windows** loads `$PROFILE`, which lives under `Documents\PowerShell` and can be
-  moved by OneDrive folder redirection. The helper still writes the XDG path but now reports it as
-  `NOT ACTIVE` there rather than implying it will be read.
-
-**zsh is checked, not claimed.** zsh reads completion functions only from directories on `fpath`,
-and `~/.local/share/zsh/site-functions` is not on it by default on any distribution — so the helper
-asks an *interactive* zsh and, if the directory is absent, prints the `fpath+=(…)` line to add. A
-non-interactive zsh sources neither `.zshrc` nor anything it includes, so asking one returns the
-built-in default and gives the wrong answer just as confidently.
-
-**It takes a command NAME, never a path** (v0.9.4). Passing a path made the helper write the
-completion script *over the binary it was asked to read*. The output path is
-`directory / pattern.format(bin=binary)`, and `Path("/dest") / "/abs/path"` discards the left
-operand -- so an absolute argument relocated every write onto the path itself. Worse, `--from-path`
-runs `[binary]`, so a path *worked for the read* and only broke the write: generation succeeded and
-then destroyed its own input, exit 0, nothing printed. It is now refused before any file is written.
-Use `just install-completions`, or `python3 scripts/install_completions.py retch --from-path`.
-
-### The cross-repo standard
-
-`scripts/install_completions.py`, `scripts/install_man.py` and `templates/justfile-common.just` are
-**meant to be vendored byte-identically** in `retch`, `rusticprofile` and `etr`. The Justfile carries
-the common recipes between `# >>> COMMON (template v5)` and `# <<< COMMON`, with project facts
-(`BINS`, `MAN_PAGES`) in a `PROJECT` header above.
-
-Python rather than shell recipes is *this* repo's contribution to the standard (v0.6.16): it needs
-no `sh`, no `cygpath`, no coreutils and nothing from Git's `usr\bin` on Windows.
-
-**"Byte-identically" is the goal, and v4 exists because it was not true.** All three repos declared
-`template v3` while `standard-check`'s body differed — retch ran four plain `@"{{PY}}"` lines, the
-other two ran a `#!/usr/bin/env bash` recipe with an explicit `PYTHON-NOT-FOUND` guard. Each repo
-agreed with itself, so nothing looked wrong from inside any of them, and the version marker could not
-tell them apart.
-
-**v4 settled it in retch's favour, and the majority lost.** What decides it is which recipes each
-repo's `check` actually depends on:
-
-| repo | `check` dependencies that are shell-free |
-|---|---|
-| **retch** | **7 of 7** |
-| `etr` | 2 of 6 |
-| `rusticprofile` | 2 of 4 |
-
-retch is the only one where `just check` still runs on a default Windows PATH, which is exactly what
-v0.6.16 bought. So **`standard-check` is four plain lines and has no shebang**, and the guard is not
-missed: the sentinel is the literal string `PYTHON-NOT-FOUND`, so the unguarded failure reads
-`PYTHON-NOT-FOUND: command not found` and already names the problem.
-
-The rule is about the **gate**, not the whole block: `install-tag` inside the markers is a bash
-shebang recipe and stays one, because nothing runs it from `check`.
-
-**`just standard-check` runs the helpers' own `--self-test`, and `just check` depends on it.** It is
-not a text diff — three separate repositories cannot diff each other's files, and a diff would pass
-happily on a repo that never adopted the standard. The self-tests assert the invariants directly,
-including the Windows nushell path that was wrong here for months.
-
-**Editing inside the markers means changing the standard**: edit the template and the helpers, bump
-their versions, and propagate to the sibling repos in their own PRs.
-
-## Opening a Pull Request
-
-Never call `gh pr create` directly. Always use:
-
-```bash
-just open-pr
-```
-
-(any args are forwarded to `gh pr create`). This runs the automated Pre-PR gate
-(`just pr`) first and only calls `gh pr create` if it passes. `gh` has no hook
-mechanism of its own, so this Justfile recipe is the one enforcement point that works
-regardless of which tool — human shell, Claude Code, or any other agent — is driving.
-
-`just pr` (run on its own before each subsequent push to an open PR, not just once)
-checks you're on a feature branch (not `main`), that `Cargo.toml`'s version has
-been bumped past the last tag, that `NOTES.md`'s "Current State" header matches,
-regenerates and diffs the man page, verifies `Cargo.lock` is committed, runs
-`just check` and `cargo test`, then prints a manual checklist (README, NOTES.md
-release log, wiki, tldr page) that you confirm before it reports the gate passed. See
-[AGENTS.md](https://github.com/l1a/retch/blob/main/AGENTS.md) in the main repo for the
-full checklist this automates.
-
-After a PR is merged, run:
-
-```bash
-just merge-pr
-```
-
-This squash-merges via `gh`, switches to `main`, pulls (which also fires the
-`post-merge` benchmark-upload hook — see [Running Benchmarks](#running-benchmarks)
-below), deletes the local feature branch, and resets `WIP.md` for the next session.
+**The cross-repo standard.** `scripts/install_completions.py`, `scripts/install_man.py` and
+`templates/justfile-common.just` are vendored byte-identically in `retch`, `rusticprofile` and
+`etr`. The Justfile carries the shared recipes between `# >>> COMMON (template vN)` and
+`# <<< COMMON`, with project facts (`BINS`, `MAN_PAGES`) in a header above. `standard-check`
+runs the helpers' own self-tests rather than diffing files. **Editing inside the markers means
+changing the standard:** edit the template and helpers, bump their versions, and propagate to
+the sibling repos in their own PRs.
 
 ## Running Benchmarks
 
-- Run Criterion micro-benchmarks:
+- Criterion micro-benchmarks: `just bench`
+- CLI execution speed: `just bench-cli`
+- retch against fastfetch in all four modes: `just bench-compare`
+- Where one run spends its time, each probe's start offset and duration on stderr:
   ```bash
-  just bench
+  RETCH_TIMING=1 ./target/release/retch --long >/dev/null
   ```
-- Benchmark the CLI execution speed:
-  ```bash
-  just bench-cli
-  ```
-- Compare retch against other fetchers (e.g. `fastfetch`, `neofetch`):
-  ```bash
-  just bench-compare
-  ```
-- Upload local benchmark results to the gh-pages performance dashboard:
-  ```bash
-  just bench-upload
-  ```
-  This requires `hyperfine` and `gh` (GitHub CLI) to be authenticated. It is also run automatically after merging into `main` if you have run `just setup`. On Windows, run from Git Bash; native cmd/PowerShell are not supported for this recipe.
+  Capture it *while* retch is slow: a cost can be intermittent, and a sweep of `--fields`
+  differences cannot see a slow serial section where start offsets can.
 
-  **A local upload used to rewrite the whole of `dev/bench/data.js`** — the gh-pages commit
-  showed `1 insertion / ~22k deletions`, and the next CI run showed the inverse. That was
-  cosmetic (the dashboard parses either form) but it buried each upload's one real change in a
-  whole-file diff. Fixed in v0.9.11: the script now serialises the file exactly as
-  `github-action-benchmark` does. If you ever touch that serialisation, all three details
-  matter — `indent=2`, `ensure_ascii=False` (JavaScript does not escape non-ASCII and Python's
-  default does), and **no trailing newline**. Verify by round-tripping a CI-written `data.js`
-  and comparing sha256; three of the four plausible combinations do not reproduce it.
+**Matched comparisons.** The pairs are defined once, in `scripts/cli_bench.py`, and CI,
+`just bench-compare` and `just bench-upload` all run them: `retch [--<mode>]` against
+`fastfetch -c benches/fastfetch/<mode>.jsonc`, a config generated from `src/fields.rs` by
+`scripts/fastfetch_configs.py` so both tools show the same fields. **After moving a field
+between modes, run `just fastfetch-configs`**; `just check` fails until you do. The modes run
+default first, then short, long and full (`RUN_ORDER`), because whichever runs first lands on a
+cold CI runner. fastfetch never loads your own config.
+
+**Uploading.** `just bench-upload` appends a local run to the dashboard (needs `hyperfine` and
+an authenticated `gh`; on Windows run it from Git Bash). The `post-merge` hook runs it after
+every merge. `just bench-upload --no-build --dry-run` clones gh-pages, appends and stages the
+run, and prints the diff that would land, without pushing. If you touch how it writes
+`dev/bench/data.js`, match `github-action-benchmark` exactly (`indent=2`,
+`ensure_ascii=False`, **no trailing newline**), or every upload rewrites the whole file.
+
+**The dashboard** at [dev/bench](https://l1a.github.io/retch/dev/bench/) is this repo's own page
+(`benches/dashboard/`, published with `just bench-page`, which asks first). It plots by the
+version `scripts/bench_meta.py` stamps into each point, marks local points `AC` or `battery`,
+and charts **retch time ÷ fastfetch time per mode from the same run**, which cancels runner
+speed. History before v0.20.7 is frozen at
+[dev/bench/archive](https://l1a.github.io/retch/dev/bench/archive/). Each suite keeps 200 runs.
+
+**Series names are an API.** The dashboard keys each series by its label string, so renaming
+one starts a new series and orphans the old one's history. `scripts/bench_labels.py` produces
+all of them and pins the eight `CLI execution - …` names.
+
+**Both publishers refuse partial results.** `scripts/parse_criterion.py` (CI) globs
+`hyperfine_*.json`, treats an expected but absent source as an error, and its self-test reads
+`benchmark.yml` to check the glob matches every file the workflow writes. (A hardcoded filename
+once let CI discard the CLI timings for three months while staying green.) It and
+`just bench-upload` also refuse a run missing any of the expected series
+(`bench_labels.missing_series`): in October 2026 an export the uploader could not read made it
+publish two empty points while reporting success.
+
+**hyperfine 1.x and 2.x both work.** hyperfine 2.0 runs commands with no shell by default,
+splits them with POSIX rules (a backslash is an escape, so Windows paths are written with
+forward slashes: `./target/release/retch.exe`), and writes a new JSON schema (wall-clock mean
+under `summary.time_wall_clock`). `cli_bench.py` and `just bench-cli` pass `--shell=none`
+explicitly so every version measures the same way, and `bench_labels.mean_seconds` reads both
+schemas. Which version you have depends on your package manager; `cargo install hyperfine`
+gives 2.x.
+
+### How the workflow is shaped
+
+`.github/workflows/benchmark.yml` runs five platform jobs **in parallel**, each ending in an
+artifact, and one `publish` job appends all five to `dev/bench/data.js`. That shape is forced
+by every suite living in that one file on one branch:
+
+- `publish` runs `github-action-benchmark` once per suite as **sequential steps of one job**,
+  each with `auto-push: false`, followed by a single `git push`;
+- every step sets **`skip-fetch-gh-pages: true`**, after one explicit `git fetch`. Otherwise the
+  second step's own fetch is a non-fast-forward and the job dies;
+- `publish` runs on `!cancelled()`, and each step is guarded on its own artifact existing, so
+  one failed platform loses only its own series;
+- a `concurrency:` group stops two quick merges from starting two runs that both publish.
+
+**A PR can test the measurement but not the publish.** PRs touching the benchmark scripts,
+`benches/**`, `src/fields.rs` or the workflow run the five jobs without publishing. The publish
+path runs only on `main`, so after merging a change to it, check the first run, and remember
+that a failed publish loses that run's points, never history.

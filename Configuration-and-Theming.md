@@ -5,11 +5,20 @@ what CLI defaults apply are all driven by a single `config.toml`.
 
 ## Config file
 
-`retch` reads its config file on startup:
-- Linux/macOS: `~/.config/retch/config.toml` (respects `$XDG_CONFIG_HOME`)
-- Windows: `%USERPROFILE%\.config\retch\config.toml`
+`retch` reads `config.toml` from a `retch` folder in your platform's config directory:
 
-All keys are optional; CLI flags take precedence over config file values.
+| Platform | Path |
+|---|---|
+| Linux | `$XDG_CONFIG_HOME/retch/config.toml`, or `~/.config/retch/config.toml` when `XDG_CONFIG_HOME` is unset (the XDG Base Directory spec) |
+| macOS | `~/Library/Application Support/retch/config.toml` |
+| Windows | `%APPDATA%\retch\config.toml` |
+
+Before v0.20.11 these docs said `~/.config/retch/` on every platform. On macOS and Windows a
+file there is **not read**; move it to the path above. The Nix Home Manager module had the same
+mistake on macOS until v0.20.11.
+
+No file is created on its own. All keys are optional; CLI flags take precedence over config
+file values.
 
 ```bash
 retch --write-config       # write a fully-commented default config to the default path
@@ -23,21 +32,23 @@ retch --merge-config       # add any missing keys (as comments) to an existing c
 |-----|------|---------|-------------|
 | `theme` | string | `"auto"` | Active color scheme. See [Theming](#theming) below for values. |
 | `show_logo` | boolean | `true` | Show the distro logo. Automatically suppressed when stdout isn't a terminal (e.g. piped or redirected), regardless of this setting. |
-| `ascii_only` | boolean | `false` | Force text-only ASCII logo, even when graphical protocols (Kitty/iTerm2/Sixel) are supported. |
-| `logo` | string | detected distro | Override the auto-detected logo. Supported: `arch`, `debian`, `fedora`, `nixos`, `ubuntu`, `pop`, `manjaro`, `endeavouros`, `opensuse`, `mx`, `linuxmint`, `kali`, `zorin`, `garuda`, `macos`, `windows` (falls back to Tux for unknown values). |
-| `weather_location` | string | auto-detected via IP | City name, US ZIP code, or `"lat,lon"`. Equivalent to `--weather-location`. |
+| `ascii_only` | boolean | `false` | Force text-only ASCII logo, even when graphical protocols (Kitty/iTerm2/Sixel) are supported. Same as `--ascii-logo`; before v0.20.12 the config key was ignored and only the flag worked. |
+| `chafa` | boolean | `false` | Draw the logo as Chafa symbols (needs `chafa` installed), even when an image protocol is available. Same as `--chafa-logo`. |
+| `logo` | string | detected distro | Override the auto-detected logo. Supported: `arch`, `debian`, `fedora`, `nixos`, `ubuntu`, `pop`, `manjaro`, `endeavouros`, `opensuse`, `mx`, `linuxmint`, `kali`, `zorin`, `garuda`, `macos`, `windows` (falls back to Tux for unknown values).  For your own picture instead, put a `logo.png` in the same folder as `config.toml`: it replaces the distro logo in Kitty, iTerm2, Sixel and Chafa output (not in ASCII mode). |
+| `weather_location` | string | auto-detected via IP | City name, US ZIP code, airport code, `"lat,lon"` or `"~landmark"`; shown as written. Equivalent to `--weather-location`. |
 | `weather_unit` | string | `"fahrenheit"` | `"fahrenheit"` or `"celsius"`. Equivalent to `--weather-unit`. |
 | `fields` | array of strings | all fields | Which fields to display. This is a **membership test only** — it selects fields, it does **not** reorder output. Display order is fixed by retch. See [Fields](#fields) below. |
 
 ### Fields
 
-The `fields` key controls which details are queried and in what order. Leave it
-empty or omit it to show everything the current [output mode](How-It-Works) supports.
+The `fields` key controls which details are queried and shown; the display order is fixed.
+Leave it empty or omit it to show everything the current [output mode](How-It-Works)
+supports.
 
 | Field | Notes |
 |---|---|
 | `os`, `kernel`, `host`, `domain`, `chassis`, `init`, `locale`, `arch` | `domain` (DNS domain name) shown in `--long` and above |
-| `cpu`, `cpu-freq`, `cpu-cache`, `cpu-usage`, `gpu`, `motherboard`, `bios`, `bootmgr`, `display` | |
+| `cpu`, `cpu-freq`, `cpu-cache`, `cpu-usage`, `gpu`, `motherboard`, `bios`, `bootmgr`, `display` | `cpu-usage` is `--long` and above since v0.19.0: on Linux and macOS it needs two samples at least 200 ms apart (Windows measures across the run). Name it in `fields` or `--fields` to show it in the default mode |
 | `vulkan`, `opengl`, `opencl` | Graphics/compute API versions (`--full`), on Linux, Windows and macOS. `vulkan` and `opencl` gained Windows support in v0.12.0 and `opengl` in v0.13.0; all three gained macOS support in v0.15.0. OpenGL needs a context to read a version from, and each platform needs a different mechanism: Linux uses headless EGL, Windows uses WGL on a window that is created hidden and never shown, macOS uses CGL and needs no window at all. On macOS the CGL **profile** decides the version — a core profile reports `4.1 Metal - 90.5` where the legacy profile reports `2.1` on the same machine — and `vulkan` is normally absent, since macOS ships no Vulkan and it exists only via MoltenVK. `opencl` reports `no device enabled` when a platform advertises a version but exposes no usable device — the normal state for Mesa's rusticl until `RUSTICL_ENABLE` is set, and a case fastfetch reports as simply working |
 | `tpm` | `--long` and above, Linux only. TPM specification version (`2.0`, `1.2`) from `/sys/class/tpm`. Omitted when no TPM is present or its version can't be read — never guessed from the device's mere presence |
 | `keyboard`, `mouse` | `--long` and above, Linux and macOS (macOS added in v0.16.0). Connected keyboards and pointing devices (mice, touchpads, tablets), de-duplicated by name. Linux reads `/proc/bus/input/devices` and classification is exclusive: a device paired through a Logitech Unifying/Bolt receiver has a merged capability set that is identical for a keyboard and a mouse, so those are resolved via the HID++ battery `model_name` and, failing that, listed in **neither** field rather than the wrong one. **macOS does not have that ambiguity** — it publishes one IOKit `IOHIDDevice` per HID interface, each with its own primary usage, so the role is stated rather than inferred; the arm filters to usage page 1 (Generic Desktop) and reports usage 6 as a keyboard and usage 2 as a mouse. A composite device such as an internal keyboard-and-trackpad is therefore correctly listed under **both** fields — see [Compared to fastfetch and neofetch](Compared-to-fastfetch-and-neofetch#keyboard-and-mouse-classification) |
@@ -105,3 +116,21 @@ separator_color = "bright_black"
 
 Color values accept standard terminal color names (`red`, `bright_cyan`, ...) or hex
 triplets (`#RRGGBB`).
+
+### Turning colour off (and on)
+
+Colour is controlled by `--color <WHEN>` (since v0.18.0):
+
+| `WHEN` | Behaviour |
+|---|---|
+| `auto` (default) | Colour only when stdout is a terminal **and** `NO_COLOR` is unset or empty. Piped or redirected output is plain text. |
+| `always` | Always colour, even in a pipe or with `NO_COLOR` set — e.g. `retch --color always \| less -R`. |
+| `never` | Never colour. |
+
+`NO_COLOR` follows [no-color.org](https://no-color.org): any non-empty value turns colour
+off under `auto`; `NO_COLOR=` (empty) does not.
+
+With colour off, the ASCII logo is printed without colour and a Chafa logo falls back to
+the ASCII one (Chafa art is drawn with colour). Kitty, iTerm2 and Sixel image logos are
+pictures rather than coloured text, so they still appear. Before v0.18.0 retch coloured
+its output even when piped, so scripts had to strip ANSI escapes themselves.
