@@ -256,6 +256,10 @@ mode, and fastfetch's `--full` did return a public IP and weather.
 
 - The default mode is bound by `phys-mem` (~83 ms in `RETCH_TIMING=1`), then `audio`
   (~51 ms) and `display` (~30 ms); every other probe is under 8 ms.
+- **Since v0.20.29** `phys-mem` reads the I/O Registry instead of spawning `system_profiler`,
+  and `audio` no longer waits for `sys-init`: default mode 64.9 ± 1.3 ms on the same machine
+  (28 October 2026, on AC, hyperfine mean of 40 runs; not yet re-measured with this block's
+  full method). It is now bound by `audio` (~56 ms) and `display` (~41–46 ms).
 - `--long` sits on its ~200 ms `cpu-usage` sampling floor (see the Linux block above).
 - The v0.20.15 figures below were taken on battery and these on AC, so compare the ratios
   rather than the absolute times.
