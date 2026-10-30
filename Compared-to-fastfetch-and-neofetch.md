@@ -8,8 +8,8 @@ runtime (see [Continuous Performance Benchmarks](https://l1a.github.io/retch/dev
 via a concurrent, Rust-based fetch pipeline (see [How It Works](How-It-Works)). Compared
 field for field since v0.19.0: as of v0.20.10, on Linux, retch is **~3.7x faster in the
 default mode, ~2.3x in `--long` and ~1.2x in `--full`**, and level in `--short` — see
-[Real-hardware benchmarks](#real-hardware-benchmarks). On an M3 Pro Mac (v0.20.20) and an
-Intel + NVIDIA laptop (v0.20.19) retch is ahead in all four modes. Windows has not been measured with the matched configs yet. What retch adds that fastfetch doesn't do:
+[Real-hardware benchmarks](#real-hardware-benchmarks). On an M3 Pro Mac (v0.20.20), an
+Intel + NVIDIA laptop (v0.20.19), and a Ryzen 7 PRO 7840U Windows 11 laptop (v0.20.32) retch is ahead in all four modes. What retch adds that fastfetch doesn't do:
 
 - Native EDID display parsing (monitor vendor/model, refresh rate, preferred resolution)
   rather than relying on external tools
@@ -23,10 +23,9 @@ Intel + NVIDIA laptop (v0.20.19) retch is ahead in all four modes. Windows has n
 
 ### Field coverage
 
-retch has a field for every fastfetch module it overlaps with. On Linux all of them work, and
-on macOS all but `tpm` (deliberately; see below). **On Windows six are not implemented yet:
-`keyboard`, `mouse`, `brightness`, `power-adapter`, `login-manager` and `tpm`**, and those
-fields are simply absent there. Beyond that, where the two tools differ it is deliberate:
+retch has a field for every fastfetch module it overlaps with. On Linux and Windows (since
+v0.20.32) all of them work, and on macOS all but `tpm` (deliberately; see below). Beyond that,
+where the two tools differ it is deliberate:
 
 - **retch reports more:**
   - `opencl`: fastfetch prints a platform version even when the platform exposes no device
@@ -105,12 +104,9 @@ is the better fit here.
 Separately from the fastfetch comparison, some `retch` fields were first implemented only on
 Linux/macOS. The Windows side was closed as its own series, using native Win32 FFI and no
 PowerShell spawns (for example `domain` via `GetComputerNameExW` and `terminal-size` via
-`GetConsoleScreenBufferInfo` in v0.6.0). What is still open:
+`GetConsoleScreenBufferInfo` in v0.6.0, and `keyboard`, `mouse`, `brightness`, `power-adapter`,
+`login-manager` and `tpm` in v0.20.32). What is still open:
 
-- **Windows:**
-  - No `keyboard`, `mouse`, `brightness`, `power-adapter`, `login-manager` or `tpm` yet.
-  - In Windows Terminal the logo renders above the text rather than beside it.
-  - `chafa` logo mode is ignored even when requested on the command line.
 - **macOS:** `bluetooth` shows no on/off state on macOS 26 and later (just `Apple Bluetooth`),
   because the power property it reads no longer exists. Until v0.20.16 it reported `Off`.
 
@@ -281,6 +277,25 @@ mode, and fastfetch's `--full` did return a public IP and weather.
   crate's free-space query (CoreFoundation's "available for important usage", ~9 ms per
   volume). retch now reads `statfs`, as fastfetch and `df` do, so on macOS "free" no longer
   counts purgeable space and can read lower than Finder.
+
+#### AMD Ryzen 7 PRO 7840U — Windows 11 Pro (build 26300), x86_64 (v0.20.32, matched configs)
+
+Lenovo ThinkPad P14s Gen 4 (8C / 16T, Radeon 780M, 32 GB LPDDR5-6400) · **Current: retch
+v0.20.32** · 30 October 2026 · `just bench-compare` (`hyperfine 2.0.0 --shell=none`, 10 runs, 3
+warmup) · fastfetch 2.70.0 · **on AC** · the matched per-mode configs described above.
+
+| Mode | retch | fastfetch | Faster |
+|------|-------|-----------|--------|
+| short   | 27.8 ± 1.4 ms  | 49.5 ± 3.0 ms   | **retch, 1.78×** |
+| default | 30.9 ± 1.3 ms  | 501.3 ± 5.0 ms  | **retch, 16.2×** |
+| long    | 152.5 ± 5.2 ms | 2044.6 ± 85.4 ms | **retch, 13.4×** |
+| full    | 544.3 ± 26.6 ms | 3362.0 ± 31.7 ms | **retch, 6.18×** |
+
+- **v0.20.32 closed the `--short` gap on Windows** (`collect-done` 30.93 → 5.39 ms in
+  `RETCH_TIMING=1`, and default 39.70 → 7.09 ms). Both `net` and `net-detail` previously called
+  `sysinfo::Networks::new_with_refreshed_list()`, which took 27.53 ms in `--short` and 35.38 ms
+  in default mode (89% of the collection time). They now share a single `GetIfTable2` +
+  `GetUnicastIpAddressTable(AF_UNSPEC)` pass (~2.5 ms).
 
 #### AMD Ryzen AI MAX+ 395 — Windows 11 Pro (build 26200), x86_64
 
