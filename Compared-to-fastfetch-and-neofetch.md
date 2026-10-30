@@ -104,8 +104,9 @@ is the better fit here.
 Separately from the fastfetch comparison, some `retch` fields were first implemented only on
 Linux/macOS. The Windows side was closed as its own series, using native Win32 FFI and no
 PowerShell spawns (for example `domain` via `GetComputerNameExW` and `terminal-size` via
-`GetConsoleScreenBufferInfo` in v0.6.0, and `keyboard`, `mouse`, `brightness`, `power-adapter`,
-`login-manager` and `tpm` in v0.20.32). What is still open:
+`GetConsoleScreenBufferInfo` in v0.6.0; `keyboard`, `mouse`, `brightness`, `power-adapter`,
+`login-manager` and `tpm` in v0.20.32; and `cpu-cache`, `cpu-freq` base/boost speed range, and
+hybrid P/E core counts in v0.20.33). What is still open:
 
 - **macOS:** `bluetooth` shows no on/off state on macOS 26 and later (just `Apple Bluetooth`),
   because the power property it reads no longer exists. Until v0.20.16 it reported `Off`.
