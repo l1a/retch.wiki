@@ -68,5 +68,5 @@ retch
 
 That's it — no config required. `cargo install` installs the binary only; see
 [Getting Started](Getting-Started) for the `just` recipes that also install the man page and
-shell completions, for other install methods (AUR, COPR, Homebrew, Nix), and [Configuration & Theming](Configuration-and-Theming)
+shell completions, for other install methods (AUR, COPR, Homebrew, Scoop, Nix), and [Configuration & Theming](Configuration-and-Theming)
 to customize fields and colors.

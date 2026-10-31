@@ -168,6 +168,7 @@ git tag -a vX -F <message-file> --cleanup=verbatim && git push origin vX
 just publish                     # crates.io; refuses unless HEAD is the tag for Cargo.toml
 just aur-publish X               # renders + pushes to the AUR (needs podman)
 just brew-publish X              # renders + pushes to the Homebrew tap
+just scoop-publish X             # renders + pushes to the Scoop bucket
 just github-metadata             # the repo's About box, from packaging/metadata.toml
 ```
 
@@ -234,6 +235,16 @@ source; there is deliberately no bottle. The CI `brew` job installs the formula 
 tap, which bypasses Homebrew 6.0's trust gate, so it proves the formula builds and works, not
 that `brew tap l1a/retch` works without `brew trust` (that is covered in
 [Getting Started](Getting-Started)).
+
+### Scoop
+
+`just scoop-publish X` downloads both `retch-windows-x86_64.exe` and `retch-windows-arm64.exe`
+from the GitHub Release for `vX`, computes their SHA-256 digests, renders
+`packaging/scoop/retch.json`, and pushes `bucket/retch.json` to `l1a/scoop-retch` (gated by
+`SCOOP_CONFIRM`). Both asset URLs carry a `#/retch.exe` fragment so Scoop renames the
+downloaded binary to `retch.exe` inside the app directory and exposes it via `"bin": "retch.exe"`.
+The CI `scoop` job on `windows-latest` renders the manifest against the latest released tag's
+assets, stages a local bucket, and runs `scoop install`.
 
 ### COPR
 

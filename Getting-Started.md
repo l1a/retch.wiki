@@ -75,6 +75,17 @@ provided for Fedora 43 and 44 on `x86_64` and `aarch64`. The spec lives in
 `packaging/copr/retch.spec`; see [Development Setup](Development-Setup) for how it is built
 and what compromises it makes.
 
+### On Windows (Scoop)
+
+```powershell
+scoop bucket add l1a https://github.com/l1a/scoop-retch
+scoop install retch
+```
+
+The Scoop manifest supports both `x86_64` and `arm64` Windows builds from the GitHub
+Releases. Its template lives in `packaging/scoop/retch.json` and is rendered and pushed to
+the bucket by `just scoop-publish` — the bucket is never hand-edited.
+
 ### With Nix
 
 ```bash
