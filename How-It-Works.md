@@ -89,7 +89,9 @@ or deep diagnostics. Adds:
   the other probes
 - Cosmetic fields: `theme`, `icons`, `cursor`, `wm-theme`, `wallpaper`, `terminal-theme`
   (`font`/`terminal-font` stay in `--long`; theme detection involves sqlite/gsettings
-  queries and is purely cosmetic, not diagnostic)
+  queries and is purely cosmetic, not diagnostic). Linux `wallpaper` follows the live DE
+  and wallpaper daemons (`wpaperd`, `swaybg`, `swww`, …) rather than a leftover file from
+  another session — see [Configuration and Theming](Configuration-and-Theming)
 - `gamepad`
 - `weather` — current conditions via wttr.in, one plain-HTTP request, as fastfetch does (~4s network timeout)
 - FUSE mounts — disk detection re-enables `statvfs` for `fuse.*` entries, skipped in
