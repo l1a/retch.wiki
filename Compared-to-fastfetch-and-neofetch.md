@@ -9,7 +9,7 @@ via a concurrent, Rust-based fetch pipeline (see [How It Works](How-It-Works)). 
 field for field since v0.19.0: as of v0.20.10, on Linux, retch is **~3.7x faster in the
 default mode, ~2.3x in `--long` and ~1.2x in `--full`**, and level in `--short` — see
 [Real-hardware benchmarks](#real-hardware-benchmarks). On an M3 Pro Mac (v0.20.20), an
-Intel + NVIDIA laptop (v0.20.19), and a Ryzen 7 PRO 7840U Windows 11 laptop (v0.20.32) retch is ahead in all four modes. What retch adds that fastfetch doesn't do:
+Intel + NVIDIA laptop (v0.20.19), and a Ryzen 7 PRO 7840U Windows 11 laptop (v0.20.38) retch is ahead in default, `--long` and `--full`, and level in `--short`. What retch adds that fastfetch doesn't do:
 
 - Native EDID display parsing (monitor vendor/model, refresh rate, preferred resolution)
   rather than relying on external tools
@@ -279,11 +279,24 @@ mode, and fastfetch's `--full` did return a public IP and weather.
   volume). retch now reads `statfs`, as fastfetch and `df` do, so on macOS "free" no longer
   counts purgeable space and can read lower than Finder.
 
-#### AMD Ryzen 7 PRO 7840U — Windows 11 Pro (build 26300), x86_64 (v0.20.32, matched configs)
+#### AMD Ryzen 7 PRO 7840U — Windows 11 Pro (build 26300), x86_64 (v0.20.38, matched configs)
 
 Lenovo ThinkPad P14s Gen 4 (8C / 16T, Radeon 780M, 32 GB LPDDR5-6400) · **Current: retch
-v0.20.32** · 30 October 2026 · `just bench-compare` (`hyperfine 2.0.0 --shell=none`, 10 runs, 3
+v0.20.38** · 1 November 2026 · `just bench-compare` (`hyperfine 2.0.0 --shell=none`, 10 runs, 3
 warmup) · fastfetch 2.70.0 · **on AC** · the matched per-mode configs described above.
+
+| Mode | retch | fastfetch | Faster |
+|------|-------|-----------|--------|
+| short   | 27.2 ± 1.5 ms   | 28.1 ± 1.8 ms    | level (retch by 0.9 ms) |
+| default | 28.3 ± 1.2 ms   | 495.7 ± 8.1 ms   | **retch, 17.5×** |
+| long    | 151.0 ± 10.1 ms | 1996.6 ± 15.5 ms | **retch, 13.2×** |
+| full    | 481.1 ± 10.5 ms | 3246.5 ± 13.9 ms | **retch, 6.75×** |
+
+`--short` is level with fastfetch on this sitting (overlapping σ). Default / `--long` /
+`--full` stay with retch by the same margin as v0.20.32. Numbers also go to the
+[dashboard](https://l1a.github.io/retch/dev/bench/) via `just bench-upload`.
+
+**v0.20.32** · 30 October 2026 · same methodology · **on AC**:
 
 | Mode | retch | fastfetch | Faster |
 |------|-------|-----------|--------|

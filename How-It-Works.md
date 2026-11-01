@@ -49,7 +49,7 @@ fields. BIOS moves to `--long` (firmware detail, not needed at a glance); gamepa
 moves to `--full` (cosmetic/slow). CPU usage moves to `--long` (v0.19.0): on Linux and
 macOS it needs two samples at least 200 ms apart, which was ~80% of this mode's runtime. In
 `--long` the first sample is taken before the concurrent probes, so the interval overlaps them
-rather than adding to them (v0.19.2), and retch subtracts its own CPU time from the figure.
+rather than adding to them (v0.19.2), and retch subtracts its own CPU time from the figure (on Windows, Job Object accounting including helper processes; since v0.20.38 that clock is used alone, not mixed with `GetProcessTimes`).
 
 ### `--long`
 Standard plus diagnostics — aimed at understanding system health and network
