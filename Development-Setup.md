@@ -48,12 +48,14 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just dev` | Full development cycle: setup → fmt → lint → test → build |
 | `just check` | Strict fmt + clippy checks plus every offline guard (same as CI) |
 | `just fmt` | Auto-format code with `cargo fmt` |
-| `just lint` | Run clippy with `-D warnings` |
+| `just fmt-check` | Verify formatting with `cargo fmt -- --check` |
+| `just lint` / `just clippy` | Run clippy with `-D warnings` |
 | `just test` | Run all tests |
 | `just build` | Build release binary |
 | `just clean` | Remove build artifacts |
 | `just audit` | Run `cargo audit` for known security advisories |
 | `just man` | Regenerate `docs/retch.1` from `docs/retch.1.md` via mandown |
+| `just man-check` | Verify `docs/retch.1` is current in worktree and `HEAD` (offline; run by `just check`) |
 | `just install` | Install from this checkout: binary + committed man page + completions |
 | `just install-tag VERSION` | Install a **released tag** — binary, completions and man page all *from that tag* |
 | `just install-man` | Install the man page to the XDG man directory |
@@ -62,16 +64,19 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just install-hooks` | Install git hooks (included in `just setup`) |
 | `just publish-check` | Verify packaging and dry-run publish for crates.io |
 | `just publish` | Publish both crates to crates.io (sysinfo first, then CLI); refuses unless `HEAD` is the tag |
+| `just packaging-check` | Run all offline packaging guards (`render-check`, `aur-check`, `copr-check`, `brew-check`, `scoop-check`, `metadata-check`) |
 | `just render-check` | Verify `scripts/render_packaging.py` still renders and still refuses (offline; run by `just check`) |
 | `just aur-check` | Verify the AUR PKGBUILD is still a template recording no version (offline; run by `just check`) |
 | `just aur-render VERSION DIR` | Render the PKGBUILD + generate `.SRCINFO` for a released tag into DIR (needs podman) |
 | `just aur-srcinfo DIR` | Generate `.SRCINFO` beside a **rendered** PKGBUILD in DIR (needs podman) |
-| `just aur-publish VERSION` | Render for a released tag and push to the AUR (asks before publishing) |
+| `just aur-publish VERSION` / `just publish-aur VERSION` | Render for a released tag and push to the AUR (asks before publishing) |
 | `just aur-local [VERSION]` | Render and `makepkg -si` locally, without the AUR (Arch only) |
 | `just copr-check` | Verify the COPR spec is still a template recording no version, and run `copr.yml`'s credentials step (offline; run by `just check`) |
 | `just copr-render` | Print the spec as `.copr/Makefile` will render it (offline) |
 | `just brew-check` | Verify the Homebrew formula is still a template recording no version (offline; run by `just check`) |
-| `just brew-publish VERSION` | Render for a released tag and push to the tap at `l1a/homebrew-retch` (asks first) |
+| `just brew-publish VERSION` / `just publish-brew VERSION` | Render for a released tag and push to the tap at `l1a/homebrew-retch` (asks first) |
+| `just scoop-check` | Verify the Scoop manifest is still a template recording no version (offline; run by `just check`) |
+| `just scoop-publish VERSION` / `just publish-scoop VERSION` | Render for a released tag and push to the Scoop bucket at `l1a/scoop-retch` (asks first) |
 | `just metadata-check` | Verify every channel's description and licence agrees with `packaging/metadata.toml` (offline; run by `just check`) |
 | `just text-check` | Refuse control characters and carriage returns in tracked text (offline; run by `just check`) |
 | `just wip-check` | Prove `update_wip.py` rewrites only its marked block, and that `WIP.md` is still LF (offline; run by `just check`) |
@@ -81,6 +86,7 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just pr` | Automated Pre-PR gate — see below |
 | `just open-pr` | Runs `just pr`, then `gh pr create` if it passes — the only sanctioned way to open a PR |
 | `just merge-pr` | Squash-merge, switch to `main`, regenerate `WIP.md`'s state block — see below |
+| `just prune-branches` | Prune remote branches already merged into `main`, plus local `[gone]` branches |
 
 Test and lint with `--workspace` (`cargo test --workspace`): the root `Cargo.toml` is both the
 `retch-cli` package and the workspace root, so a bare `cargo test` skips `crates/sysinfo`, where
@@ -367,8 +373,8 @@ their per-user XDG locations, with measured exceptions:
   `python3 scripts/install_completions.py retch --from-path`.
 
 **The cross-repo standard.** `scripts/install_completions.py`, `scripts/install_man.py` and
-`templates/justfile-common.just` are vendored byte-identically in `retch`, `rusticprofile` and
-`etr`. The Justfile carries the shared recipes between `# >>> COMMON (template vN)` and
+`templates/justfile-common.just` are vendored byte-identically in `retch`, `rusticprofile`,
+`etr` and `dog`. The Justfile carries the shared recipes between `# >>> COMMON (template vN)` and
 `# <<< COMMON`, with project facts (`BINS`, `MAN_PAGES`) in a header above. `standard-check`
 runs the helpers' own self-tests rather than diffing files. **Editing inside the markers means
 changing the standard:** edit the template and helpers, bump their versions, and propagate to
