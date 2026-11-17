@@ -64,7 +64,7 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just install-hooks` | Install git hooks (included in `just setup`) |
 | `just publish-check` | Verify packaging and dry-run publish for crates.io |
 | `just publish` | Publish both crates to crates.io (sysinfo first, then CLI); refuses unless `HEAD` is the tag |
-| `just packaging-check` | Run all offline packaging guards (`render-check`, `aur-check`, `copr-check`, `brew-check`, `scoop-check`, `metadata-check`) |
+| `just packaging-check` | Run all offline packaging guards (`render-check`, `aur-check`, `copr-check`, `brew-check`, `scoop-check`, `nix-check`, `metadata-check`) |
 | `just render-check` | Verify `scripts/render_packaging.py` still renders and still refuses (offline; run by `just check`) |
 | `just aur-check` | Verify the AUR PKGBUILD is still a template recording no version (offline; run by `just check`) |
 | `just aur-render VERSION DIR` | Render the PKGBUILD + generate `.SRCINFO` for a released tag into DIR (needs podman) |
@@ -77,6 +77,7 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just brew-publish VERSION` / `just publish-brew VERSION` | Render for a released tag and push to the tap at `l1a/homebrew-retch` (asks first) |
 | `just scoop-check` | Verify the Scoop manifest is still a template recording no version (offline; run by `just check`) |
 | `just scoop-publish VERSION` / `just publish-scoop VERSION` | Render for a released tag and push to the Scoop bucket at `l1a/scoop-retch` (asks first) |
+| `just nix-check` | Verify `packaging/nixpkgs/package.nix` is still a template recording no version or checksum (offline; run by `just check`) |
 | `just metadata-check` | Verify every channel's description and licence agrees with `packaging/metadata.toml` (offline; run by `just check`) |
 | `just text-check` | Refuse control characters and carriage returns in tracked text (offline; run by `just check`) |
 | `just wip-check` | Prove `update_wip.py` rewrites only its marked block, and that `WIP.md` is still LF (offline; run by `just check`) |
@@ -157,7 +158,7 @@ Everything below runs in `just check`.
   recipe just strips the `@`; in a shebang recipe it reaches the shell as a command named
   `@/usr/bin/python3` and exits 127. Heredocs are skipped, since a line of data may start with
   `@`.
-- **`bench-check`**, **`metadata-check`** and the four packaging guards are covered in their
+- **`bench-check`**, **`metadata-check`** and the packaging guards are covered in their
   own sections below.
 
 ## Releasing
@@ -206,20 +207,23 @@ READMEs and these files for claims that are no longer right.
 
 ### Templates, not copies
 
-`packaging/aur/PKGBUILD`, `packaging/copr/retch.spec` and `packaging/homebrew/retch.rb` record
-**no released version**. Their version and checksum are `@VERSION@`/`@SHA256@`, filled in by
-`scripts/render_packaging.py` at publish time from the tag and the sha256 of the tarball it
-downloads. `.SRCINFO` is not tracked; it is generated from the rendered PKGBUILD.
+`packaging/aur/PKGBUILD`, `packaging/copr/retch.spec`, `packaging/homebrew/retch.rb`,
+`packaging/scoop/retch.json` and `packaging/nixpkgs/package.nix` record **no released
+version**. Their version and checksums use `@VERSION@`, `@SHA256@` / `@SHA256_X86_64@` /
+`@SHA256_ARM64@`, and `@SRC_HASH@` / `@CARGO_HASH@` sentinels, filled in by
+`scripts/render_packaging.py` (or `scripts/calculate_nix_hashes.py` for Nix) at publish
+time from the tag and the tarball/archive hashes it computes. `.SRCINFO` is not tracked;
+it is generated from the rendered PKGBUILD.
 
 This replaced in-repo copies that each recorded the version. They drifted (the PKGBUILD once
 sat eleven releases stale while CI was green), and because a checksum only exists after its
 tag, recording it forced a post-release commit and a version bump on every release. With one
 recording made at publish time, there is nothing to drift and nothing to bump.
 
-The four offline guards assert that property: `aur-check`, `copr-check` and `brew-check` that
-each template still records no version, and `render-check` that the renderer still substitutes
-**and still refuses** (a substitution that matched nothing, a sentinel that survived, a
-checksum that is not a real digest).
+The offline guards assert that property: `aur-check`, `copr-check`, `brew-check`,
+`scoop-check` and `nix-check` verify each template still records no version, and
+`render-check` verifies the renderer still substitutes **and still refuses** (a substitution
+that matched nothing, a sentinel that survived, a checksum that is not a real digest).
 
 ### AUR
 
@@ -335,7 +339,7 @@ Other spec details, each commented in the spec itself:
 
 | layer | proves | needs |
 |---|---|---|
-| `just render-check`, `aur-check`, `copr-check`, `brew-check` | the templates record no version, and the renderer still refuses bad input | nothing (pure Python) |
+| `just render-check`, `aur-check`, `copr-check`, `brew-check`, `scoop-check`, `nix-check` | the templates record no version, and the renderer still refuses bad input | nothing (pure Python) |
 | `just aur-publish` | the checksum matches the real tarball, and the rendered PKGBUILD/`.SRCINFO` pair agrees | network + podman |
 | CI `aur` job | the render for the last released tag is right, it builds with `makepkg`, and the packaged man page is right | GitHub Actions |
 | CI `copr` job | the SRPM builds from the PR's own source, plainly and under mock's environment | GitHub Actions |

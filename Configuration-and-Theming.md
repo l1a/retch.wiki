@@ -31,6 +31,7 @@ retch --merge-config       # add any missing keys (as comments) to an existing c
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `theme` | string | `"auto"` | Active color scheme. See [Theming](#theming) below for values. |
+| `color` | string | `"auto"` | When to use colour: `"auto"`, `"always"`, or `"never"`. Overrides `NO_COLOR` and `TERM=dumb`; overridden by `--color`. See [Turning colour off (and on)](#turning-colour-off-and-on). |
 | `show_logo` | boolean | `true` | Show the distro logo. Automatically suppressed when stdout isn't a terminal (e.g. piped or redirected), regardless of this setting. |
 | `ascii_only` | boolean | `false` | Force text-only ASCII logo, even when graphical protocols (Kitty/iTerm2/Sixel) are supported. Same as `--ascii-logo`; before v0.20.12 the config key was ignored and only the flag worked. |
 | `chafa` | boolean | `false` | Draw the logo as Chafa symbols (needs `chafa` installed), even when an image protocol is available. Same as `--chafa-logo`. |
@@ -43,7 +44,9 @@ retch --merge-config       # add any missing keys (as comments) to an existing c
 
 The `fields` key controls which details are queried and shown; the display order is fixed.
 Leave it empty or omit it to show everything the current [output mode](How-It-Works)
-supports.
+supports. `--fields` on the command line overrides `config.toml` and filters `--short`,
+`--long`, and `--full` output to the listed fields while preserving those modes' expanded
+detail formatting (such as per-sensor `temp`, multi-mount `disk`, and expanded `net`).
 
 | Field | Notes |
 |---|---|
@@ -54,7 +57,7 @@ supports.
 | `keyboard`, `mouse` | `--long` and above, Linux, macOS (v0.16.0) and Windows (v0.20.32). Connected keyboards and pointing devices (mice, touchpads, tablets), de-duplicated by name. Linux reads `/proc/bus/input/devices` and classification is exclusive: a device paired through a Logitech Unifying/Bolt receiver has a merged capability set that is identical for a keyboard and a mouse, so those are resolved via the HID++ battery `model_name` and, failing that, listed in **neither** field rather than the wrong one. **macOS and Windows do not have that ambiguity** — macOS publishes one IOKit `IOHIDDevice` per HID interface (usage page 1, usage 6 = keyboard, usage 2 = mouse), and Windows enumerates `GUID_DEVCLASS_KEYBOARD` and `GUID_DEVCLASS_MOUSE` via SetupAPI (preferring the USB/HID `DEVPKEY_Device_BusReportedDeviceDesc` string over generic `HID Keyboard Device` / `HID-compliant mouse` descriptions when non-generic) — see [Compared to fastfetch and neofetch](Compared-to-fastfetch-and-neofetch#keyboard-and-mouse-classification) |
 | `brightness`, `power-adapter`, `login-manager` | `--long` and above, Linux (v0.5.0), macOS (v0.17.0) and Windows (v0.20.32). **Linux**: backlight percentage from `/sys/class/backlight`; AC adapter name + connection state from the `Mains` supply under `/sys/class/power_supply` (wattage not reported — sysfs rarely exposes it); active display manager resolved from the `display-manager.service` systemd unit. **macOS**: backlight from the IOKit `AppleARMBacklight` service when the built-in display is active, or `IOMobileFramebuffer` brightness for the active external display in clamshell mode (since v0.21.0, avoiding a sleeping internal panel's stale `50%` reading); adapter **wattage** from `IOPSCopyExternalPowerAdapterDetails` (e.g. `96W (connected)`), since macOS exposes wattage but no adapter name and Linux the reverse, with the field absent when unplugged because that call returns nothing on battery; and `loginwindow` with its version (`Login Window 9.0`), since macOS has only ever one login manager. **Windows**: backlight percentage from `\\.\LCD` (`IOCTL_VIDEO_QUERY_DISPLAY_BRIGHTNESS`); AC connection state from `GetSystemPowerStatus` (`AC (connected)` / `AC (not connected)`, omitted on desktops with no battery); and `LogonUI.exe`'s product version (`Logon User Interface 10.0.26100.9549`) |
 | `player`, `media` | `--long` and above. Active media player name + playback status (`player`, e.g. `Spotify (Playing)`, `VLC media player`, `Chromium (Playing)`) and currently playing track artist + title (`media`, e.g. `Artist - Title`). 100% native with zero subprocess forks: Windows uses WinRT COM (`GlobalSystemMediaTransportControlsSessionManager`), Linux uses direct Unix socket D-Bus (`org.mpris.MediaPlayer2`), and macOS uses Objective-C runtime FFI (`SBApplication`) |
-| `audio`, `camera`, `memory`, `phys-mem`, `swap`, `uptime`, `procs`, `load`, `disk`, `phys-disk`, `temp` | `phys-mem` requires root on Linux (DMI memory tables); on Windows both read native Win32 APIs — `phys-mem` the SMBIOS table via `GetSystemFirmwareTable`, `phys-disk` the storage IOCTLs — with no PowerShell and no elevation (since v0.3.46/v0.3.47). On Linux, `phys-mem` shows the module's actual running speed alongside its rated speed when they differ, e.g. `4800 MT/s (rated 6000 MT/s)` — common when XMP/EXPO isn't enabled. The `memory` field displays as `Memory Usage:` (renamed from `Memory:` for clarity against `Phys Mem:`); the `memory` field key is unchanged. |
+| `audio`, `camera`, `memory`, `phys-mem`, `swap`, `uptime`, `procs`, `load`, `disk`, `phys-disk`, `temp` | `phys-mem` on Linux reads `/run/udev/data/+dmi:id` unprivileged first and falls back to `dmidecode` as root (DMI memory tables); on Windows both read native Win32 APIs — `phys-mem` the SMBIOS table via `GetSystemFirmwareTable`, `phys-disk` the storage IOCTLs — with no PowerShell and no elevation (since v0.3.46/v0.3.47). On Linux, `phys-mem` shows the module's actual running speed alongside its rated speed when they differ, e.g. `4800 MT/s (rated 6000 MT/s)` — common when XMP/EXPO isn't enabled. The `memory` field displays as `Memory Usage:` (renamed from `Memory:` for clarity against `Phys Mem:`); the `memory` field key is unchanged. |
 | `disk-io`, `net-io` | `--long` and above, Linux, Windows and macOS (added in v0.10.0; Windows in v0.11.0; macOS in v0.14.0). Throughput **rates** in bytes per second: `disk-io` per physical whole disk from `/proc/diskstats` on Linux, `IOCTL_DISK_PERFORMANCE` on Windows and the IOKit `IOBlockStorageDriver` `Statistics` dictionary on macOS (partitions excluded — their traffic is already counted against the parent device; Windows names drives `PhysicalDrive0`, macOS names them `disk0`), `net-io` per interface from `/sys/class/net/*/statistics` on Linux, `GetIfTable2` on Windows and `sysctl(NET_RT_IFLIST2)` on macOS — **not** `getifaddrs`, whose counters are 32-bit and wrap every 4 GiB —, reporting the default-route interface when it is known and otherwise every non-loopback interface that moved data. On Windows the NDIS lightweight-filter rows — which repeat an adapter's own counters under names like `Wi-Fi-QoS Packet Scheduler-0000` — are excluded, so an adapter is counted once. Neither needs PowerShell or elevation. A rate needs two samples and an interval, and retch takes them **around its own concurrent probe scope** rather than sleeping for one — so these fields add no measurable wall-clock in `--long`/`--full`, where fastfetch's equivalent modules cost a full second. The consequence is that the window varies by mode (~0.4 s in `--long`, seconds in `--full`), so the figure is the average rate over the run, not an instantaneous one. Requesting one on its own (`retch --fields disk-io`) leaves no window, so it is topped up to ~100 ms — the only case where either field costs anything |
 | `btrfs`, `zpool` | `--long` and above. `btrfs` (label + used/allocated space) is Linux only; `zpool` (pool allocation + health) is Linux/macOS, empty if `zpool` isn't installed |
 | `net`, `wifi`, `bluetooth`, `battery` | |
@@ -68,6 +71,7 @@ supports.
 
 ```toml
 theme = "catppuccin-mocha"
+# color = "auto"
 show_logo = true
 ascii_only = false
 logo = "pop"
@@ -119,18 +123,22 @@ triplets (`#RRGGBB`).
 
 ### Turning colour off (and on)
 
-Colour is controlled by `--color <WHEN>` (since v0.18.0):
+Colour is controlled by `--color <WHEN>` on the command line (since v0.18.0) or `color = "<WHEN>"` in `config.toml` (since v0.21.8), with precedence `--color` > `config.toml` `color` > `auto`:
 
 | `WHEN` | Behaviour |
 |---|---|
-| `auto` (default) | Colour only when stdout is a terminal **and** `NO_COLOR` is unset or empty. Piped or redirected output is plain text. |
-| `always` | Always colour, even in a pipe or with `NO_COLOR` set — e.g. `retch --color always \| less -R`. |
+| `auto` (default) | Colour only when stdout is a terminal, `NO_COLOR` is unset or empty, **and** `TERM` is not `dumb`. Piped, redirected, or dumb-terminal output is plain text. |
+| `always` | Always colour, even in a pipe, under `TERM=dumb`, or with `NO_COLOR` set — e.g. `retch --color always \| less -R`. |
 | `never` | Never colour. |
 
 `NO_COLOR` follows [no-color.org](https://no-color.org): any non-empty value turns colour
-off under `auto`; `NO_COLOR=` (empty) does not.
+off under `auto`; `NO_COLOR=` (empty) does not, and explicit `color = "always"` in
+`config.toml` (or `--color always`) overrides it. Under `TERM=dumb`, `auto` turns colour
+off **and** disables graphical terminal logo protocols (Kitty, iTerm2, Sixel) and TTY
+queries.
 
 With colour off, the ASCII logo is printed without colour and a Chafa logo falls back to
 the ASCII one (Chafa art is drawn with colour). Kitty, iTerm2 and Sixel image logos are
-pictures rather than coloured text, so they still appear. Before v0.18.0 retch coloured
-its output even when piped, so scripts had to strip ANSI escapes themselves.
+pictures rather than coloured text, so they still appear under `--color never` or
+`NO_COLOR` (when `TERM` is not `dumb`). Before v0.18.0 retch coloured its output even when
+piped, so scripts had to strip ANSI escapes themselves.

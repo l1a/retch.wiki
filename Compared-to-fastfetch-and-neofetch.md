@@ -23,9 +23,9 @@ Intel + NVIDIA laptop (v0.20.19), and a Ryzen 7 PRO 7840U Windows 11 laptop (v0.
 
 ### Field coverage
 
-retch has a field for every fastfetch module it overlaps with. On Linux and Windows (since
-v0.20.32) all of them work, and on macOS all but `tpm` (deliberately; see below). Beyond that,
-where the two tools differ it is deliberate:
+retch has a field for every fastfetch module it overlaps with. On Linux, Windows (since
+v0.20.32), and macOS (since v0.21.0, including `tpm` via `AppleSEPManager`) all of them
+work. Beyond that, where the two tools differ it is deliberate:
 
 - **retch reports more:**
   - `opencl`: fastfetch prints a platform version even when the platform exposes no device
@@ -116,8 +116,7 @@ hybrid P/E core counts in v0.20.33). What is still open:
 - `editor`: it comes only from `$VISUAL`/`$EDITOR`.
 - conhost's `terminal-font`: only Windows Terminal has a config file retch can parse.
 
-`tpm` is deliberately absent on macOS: Macs have a Secure Enclave, not a TPM, and fastfetch
-reports none there either.
+`tpm` on macOS reads IOKit's `AppleSEPManager` (reporting `"Apple Silicon Security"` on Apple Silicon and `"Apple T2 Security"` on T2 Intel Macs, added in v0.21.0).
 
 ## Real-hardware benchmarks
 
@@ -235,6 +234,11 @@ Dell Inspiron 16 7630 2-in-1, two GPUs (Intel Iris Xe + NVIDIA MX550 render-offl
   the driver then replaced anyway. retch now takes the name udev resolved at boot, reads the
   NVIDIA driver's name first, and falls back to `pci.ids` only when neither has one. The
   AMD machine above never paid this: AMD names come from `amdgpu.ids`.
+- **Since v0.21.1** Linux parity spans 21 fields (verified on ASUS ProArt PX13 HN7306EAC,
+  AMD Ryzen AI 9 HX 370 w/ Radeon 890M, Fedora 44 `x86_64`) with zero extra subprocess
+  spawns: unprivileged `phys-mem` via `/run/udev/data/+dmi:id` (with `dmidecode` root
+  fallback), headless surfaceless Mesa `opengl`, `terminal`/`terminal-theme` for
+  Kitty/Ghostty/WezTerm/Rio/Zellij, and lid-closed `display`/`brightness`.
 
 #### Apple M3 Pro — macOS 27.0.1, arm64 (v0.20.20, matched configs)
 
@@ -257,6 +261,11 @@ mode, and fastfetch's `--full` did return a public IP and weather.
   and `audio` no longer waits for `sys-init`: default mode 64.9 ± 1.3 ms on the same machine
   (28 October 2026, on AC, hyperfine mean of 40 runs; not yet re-measured with this block's
   full method). It is now bound by `audio` (~56 ms) and `display` (~41–46 ms).
+- **Since v0.21.0** macOS parity spans 22 fields (verified on a MacBook Pro 14-inch Nov 2023,
+  Apple M3 Pro, macOS 27.2 `arm64`): `tpm` via IOKit `AppleSEPManager` (`"Apple Silicon
+  Security"` / `"Apple T2 Security"`), plus native `bios`/`bootmgr`, `cursor`, `theme`/`wm-theme`,
+  active-display `brightness`, physical `display`, `chassis`/`motherboard`, output-scoped `audio`,
+  hidden-dotfile-safe `packages`, and bundle-resolved `terminal`.
 - `--long` sits on its ~200 ms `cpu-usage` sampling floor (see the Linux block above).
 - The v0.20.15 figures below were taken on battery and these on AC, so compare the ratios
   rather than the absolute times.
