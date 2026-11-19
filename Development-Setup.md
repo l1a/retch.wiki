@@ -51,7 +51,7 @@ behind most of them are written up in `NOTES.md` §7 ("Hard-won lessons") in the
 | `just standard-check` | Verify the vendored install helpers still meet the shared cross-repo standard, and refuse an `@` inside a shebang recipe |
 | `just install-hooks` | Install git hooks (included in `just setup`) |
 | `just publish-check` | Verify packaging and dry-run publish for crates.io |
-| `just publish` | Publish the current version to crates.io (`retch-sysinfo` + `retch-cli`), the AUR, the Homebrew tap, and the Scoop bucket; refuses unless `HEAD` is the tag |
+| `just publish` | Run pre-flight checks (tag tarball, Windows release assets, `podman` + AUR SSH auth unless `SKIP_AUR=1`), then publish crates.io (`retch-sysinfo` + `retch-cli`), the AUR, the Homebrew tap, and the Scoop bucket; refuses unless `HEAD` is the tag and the tree is clean |
 | `just packaging-check` | Run all offline packaging guards (`render-check`, `aur-check`, `copr-check`, `brew-check`, `scoop-check`, `metadata-check`) |
 | `just render-check` | Verify `scripts/render_packaging.py` still renders and still refuses (offline; run by `just check`) |
 | `just aur-check` | Verify the AUR PKGBUILD is still a template recording no version (offline; run by `just check`) |
@@ -159,17 +159,28 @@ cargo owner --list retch-cli     # proves the crates.io token first; an expired 
 git tag -a vX -F <message-file> --cleanup=verbatim && git push origin vX
                                  # CI builds the GitHub Release; copr.yml rebuilds COPR and
                                  # pushes the COPR project page text
-just publish                     # crates.io -> AUR -> Homebrew -> Scoop; refuses unless HEAD is the tag
+gh run list --workflow release.yml --limit 5
+                                 # wait for release.yml to finish building Windows .exe assets
+just publish                     # pre-flight checks -> crates.io -> AUR -> Homebrew -> Scoop
+                                 #   (set SKIP_AUR=1 for split-host AUR setups)
 just github-metadata             # the repo's About box, from packaging/metadata.toml
 ```
 
 - **`--cleanup=verbatim` matters.** With `-F`, git's default strips every line starting with
   `#`, so a heading like `#281 — …` silently disappears. Word headings as `PR #281` and compare
   the tag message with what you meant before pushing it.
+- **Wait for `release.yml` before publishing.** Before touching crates.io (irreversible),
+  `just publish` verifies `HEAD` matches tag `vX`, the working tree is clean, the tag tarball
+  and both Windows `.exe` GitHub Release assets are reachable, and (unless `SKIP_AUR=1`)
+  `podman` plus AUR SSH authentication work on the current host.
 - **The confirm variables** `PR_CONFIRM`, `AUR_CONFIRM`, `BREW_CONFIRM` and `SCOOP_CONFIRM` all
   accept `y`. `AUR_CONFIRM=n just aur-publish X` runs every preflight check without publishing.
-- **If one leg fails partway**, re-run just that leg (`just brew-publish X`) or re-run
-  `just publish` (which skips crates.io once the version is already on the index).
+- **Split-host AUR or partial retry:** set `SKIP_AUR=1` (`SKIP_AUR=1 just publish`) to skip the
+  AUR pre-flight check and `just aur-publish` when splitting `just aur-render` and
+  `just aur-publish` across hosts (standalone `just aur-publish` / `just brew-publish` /
+  `just scoop-publish` stay available). If one leg fails partway, re-run just that leg
+  (`just brew-publish X`) or re-run `just publish` (which skips crates.io once the version is
+  already on the index).
 - **Verify each channel from the channel**, not from the publish command's exit code: install
   the crate into a throwaway root and run it, read the AUR's git repo (its web API lags), and
   check COPR per chroot through its API.
