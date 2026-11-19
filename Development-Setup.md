@@ -63,20 +63,20 @@ This drops you into a shell with `cargo`, `rustc`, `rust-analyzer`, `just`, `man
 | `just standard-check` | Verify the vendored install helpers still meet the shared cross-repo standard, and refuse an `@` inside a shebang recipe |
 | `just install-hooks` | Install git hooks (included in `just setup`) |
 | `just publish-check` | Verify packaging and dry-run publish for crates.io |
-| `just publish` | Publish both crates to crates.io (sysinfo first, then CLI); refuses unless `HEAD` is the tag |
+| `just publish` | Publish the current version to crates.io (`retch-sysinfo` + `retch-cli`), the AUR, the Homebrew tap, and the Scoop bucket; refuses unless `HEAD` is the tag |
 | `just packaging-check` | Run all offline packaging guards (`render-check`, `aur-check`, `copr-check`, `brew-check`, `scoop-check`, `nix-check`, `metadata-check`) |
 | `just render-check` | Verify `scripts/render_packaging.py` still renders and still refuses (offline; run by `just check`) |
 | `just aur-check` | Verify the AUR PKGBUILD is still a template recording no version (offline; run by `just check`) |
 | `just aur-render VERSION DIR` | Render the PKGBUILD + generate `.SRCINFO` for a released tag into DIR (needs podman) |
 | `just aur-srcinfo DIR` | Generate `.SRCINFO` beside a **rendered** PKGBUILD in DIR (needs podman) |
-| `just aur-publish VERSION` / `just publish-aur VERSION` | Render for a released tag and push to the AUR (asks before publishing) |
+| `just aur-publish [VERSION]` / `just publish-aur [VERSION]` | Render for a released tag and push to the AUR (asks before publishing; defaults to `Cargo.toml` version) |
 | `just aur-local [VERSION]` | Render and `makepkg -si` locally, without the AUR (Arch only) |
 | `just copr-check` | Verify the COPR spec is still a template recording no version, and run `copr.yml`'s credentials step (offline; run by `just check`) |
 | `just copr-render` | Print the spec as `.copr/Makefile` will render it (offline) |
 | `just brew-check` | Verify the Homebrew formula is still a template recording no version (offline; run by `just check`) |
-| `just brew-publish VERSION` / `just publish-brew VERSION` | Render for a released tag and push to the tap at `l1a/homebrew-retch` (asks first) |
+| `just brew-publish [VERSION]` / `just publish-brew [VERSION]` | Render for a released tag and push to the tap at `l1a/homebrew-retch` (asks first; defaults to `Cargo.toml` version) |
 | `just scoop-check` | Verify the Scoop manifest is still a template recording no version (offline; run by `just check`) |
-| `just scoop-publish VERSION` / `just publish-scoop VERSION` | Render for a released tag and push to the Scoop bucket at `l1a/scoop-retch` (asks first) |
+| `just scoop-publish [VERSION]` / `just publish-scoop [VERSION]` | Render for a released tag and push to the Scoop bucket at `l1a/scoop-retch` (asks first; defaults to `Cargo.toml` version) |
 | `just nix-check` | Verify `packaging/nixpkgs/package.nix` is still a template recording no version or checksum (offline; run by `just check`) |
 | `just metadata-check` | Verify every channel's description and licence agrees with `packaging/metadata.toml` (offline; run by `just check`) |
 | `just text-check` | Refuse control characters and carriage returns in tracked text (offline; run by `just check`) |
@@ -172,20 +172,17 @@ cargo owner --list retch-cli     # proves the crates.io token first; an expired 
 git tag -a vX -F <message-file> --cleanup=verbatim && git push origin vX
                                  # CI builds the GitHub Release; copr.yml rebuilds COPR and
                                  # pushes the COPR project page text
-just publish                     # crates.io; refuses unless HEAD is the tag for Cargo.toml
-just aur-publish X               # renders + pushes to the AUR (needs podman)
-just brew-publish X              # renders + pushes to the Homebrew tap
-just scoop-publish X             # renders + pushes to the Scoop bucket
+just publish                     # crates.io -> AUR -> Homebrew -> Scoop; refuses unless HEAD is the tag
 just github-metadata             # the repo's About box, from packaging/metadata.toml
 ```
 
 - **`--cleanup=verbatim` matters.** With `-F`, git's default strips every line starting with
   `#`, so a heading like `#281 — …` silently disappears. Word headings as `PR #281` and compare
   the tag message with what you meant before pushing it.
-- **The confirm variables** `PR_CONFIRM`, `AUR_CONFIRM` and `BREW_CONFIRM` all accept `y`.
-  `AUR_CONFIRM=n just aur-publish X` runs every preflight check without publishing.
-- **If one leg fails partway**, re-run just that leg (`just brew-publish X`), not the whole
-  sequence, which would start again at crates.io.
+- **The confirm variables** `PR_CONFIRM`, `AUR_CONFIRM`, `BREW_CONFIRM` and `SCOOP_CONFIRM` all
+  accept `y`. `AUR_CONFIRM=n just aur-publish X` runs every preflight check without publishing.
+- **If one leg fails partway**, re-run just that leg (`just brew-publish X`) or re-run
+  `just publish` (which skips crates.io once the version is already on the index).
 - **Verify each channel from the channel**, not from the publish command's exit code: install
   the crate into a throwaway root and run it, read the AUR's git repo (its web API lags), and
   check COPR per chroot through its API.
