@@ -67,9 +67,8 @@ future work). If macOS blocks the binary after downloading a release asset direc
 xattr -dr com.apple.quarantine /path/to/retch
 ```
 
-This isn't needed when installing via `cargo install retch-cli`, `nix run
-github:l1a/retch`, or building from source — only for binaries downloaded directly
-from a GitHub Release.
+This isn't needed when installing via `cargo install retch-cli` or building from
+source — only for binaries downloaded directly from a GitHub Release.
 
 ## Local benchmarks look slower than expected
 

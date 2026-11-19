@@ -14,8 +14,7 @@ what CLI defaults apply are all driven by a single `config.toml`.
 | Windows | `%APPDATA%\retch\config.toml` |
 
 Before v0.20.11 these docs said `~/.config/retch/` on every platform. On macOS and Windows a
-file there is **not read**; move it to the path above. The Nix Home Manager module had the same
-mistake on macOS until v0.20.11.
+file there is **not read**; move it to the path above.
 
 No file is created on its own. All keys are optional; CLI flags take precedence over config
 file values.

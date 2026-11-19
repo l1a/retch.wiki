@@ -86,25 +86,6 @@ The Scoop manifest supports both `x86_64` and `arm64` Windows builds from the Gi
 Releases. Its template lives in `packaging/scoop/retch.json` and is rendered and pushed to
 the bucket by `just scoop-publish` — the bucket is never hand-edited.
 
-### With Nix
-
-```bash
-nix run github:l1a/retch
-```
-
-Or add it to a NixOS / Home Manager configuration via the provided flake:
-
-```nix
-# flake.nix inputs
-inputs.retch.url = "github:l1a/retch";
-
-# Home Manager module
-programs.retch.enable = true;
-programs.retch.settings = {
-  theme = "catppuccin";
-};
-```
-
 ### From source
 
 Prefer the [`just`](https://github.com/casey/just) recipes: they install the **man page and
