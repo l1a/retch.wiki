@@ -132,7 +132,7 @@ over the rest of `config.toml`:
 theme = "custom"
 include = "themes/noctalia.toml"
 show_logo = true
-# …fields, weather_*, etc.
+# fields, weather_*, etc.
 ```
 
 ```toml
