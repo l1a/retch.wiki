@@ -31,6 +31,7 @@ retch --merge-config       # add any missing keys (as comments) to an existing c
 |-----|------|---------|-------------|
 | `theme` | string | `"auto"` | Active color scheme. See [Theming](#theming) below for values. |
 | `include` | string or array of strings | *(none)* | Other TOML files merged into this config. Relative paths resolve against the including file's directory. Included tables are deep-merged left-to-right as a base; keys in the including file then overlay them. Nested includes are allowed (depth capped at 8). Missing paths and include cycles are errors. See [Included theme files](#included-theme-files). |
+| `include_optional` | string or array of strings | *(none)* | Like `include`, but silently skips missing (`NotFound`) files instead of erroring. Optional includes merge after required `include` entries and before the including file's own keys; directories, invalid TOML, permission errors, and cycles still fail. See [Included theme files](#included-theme-files). |
 | `color` | string | `"auto"` | When to use colour: `"auto"`, `"always"`, or `"never"`. Overrides `NO_COLOR` and `TERM=dumb`; overridden by `--color`. See [Turning colour off (and on)](#turning-colour-off-and-on). |
 | `show_logo` | boolean | `true` | Show the distro logo. Automatically suppressed when stdout isn't a terminal (e.g. piped or redirected), regardless of this setting. |
 | `ascii_only` | boolean | `false` | Force text-only ASCII logo, even when graphical protocols (Kitty/iTerm2/Sixel) are supported. Same as `--ascii-logo`; before v0.20.12 the config key was ignored and only the flag worked. |
@@ -123,20 +124,21 @@ triplets (`#RRGGBB`).
 
 ### Included theme files
 
-Use `include` when another program should own the color fragment (for example a Noctalia
-community template that rewrites palette hex values on wallpaper change) without fighting
-over the rest of `config.toml`:
+Use `include_optional` (or `include` when the fragment must exist) when another program
+should own the color fragment (for example a Noctalia template that rewrites palette hex
+values on wallpaper change) without fighting over the rest of `config.toml`:
 
 ```toml
 # ~/.config/retch/config.toml  (stable; chezmoi-managed if you like)
-theme = "custom"
-include = "themes/noctalia.toml"
+include_optional = "themes/noctalia.toml"
 show_logo = true
 # fields, weather_*, etc.
 ```
 
 ```toml
 # ~/.config/retch/themes/noctalia.toml  (rewritten by the theme engine)
+theme = "custom"
+
 [custom_theme]
 label_color = "#89b4fa"
 value_color = "#cdd6f4"
@@ -145,10 +147,17 @@ title_color = "#f9e2af"
 separator_color = "#6c7086"
 ```
 
-`include` may also be an array (`include = ["base.toml", "themes/noctalia.toml"]`); later
-files overlay earlier ones, and the including file still wins last. Absolute paths are
-accepted. Create a stub include file before the first run if the external writer has not
-produced one yet — a missing include path is an error, not a silent skip.
+Missing files listed in `include_optional` are skipped cleanly so `retch` falls back to
+your remaining `config.toml` settings with no stub file needed, while non-`NotFound` errors
+(invalid TOML, directories, permission errors, or cycles) still fail loudly. Required
+`include` paths still error when missing. Both keys also accept arrays (`include_optional =
+["base.toml", "themes/noctalia.toml"]`); required `include` files merge first left-to-right,
+then `include_optional` files left-to-right, and the including file overlays everything
+last. Absolute paths are accepted.
+
+Passing `--theme <name>` on the CLI (for any built-in theme other than `"custom"`) skips
+`[custom_theme]` overrides so you can still preview built-in themes when an included theme
+fragment is active; pass `--theme custom` to force the configured `[custom_theme]` colors.
 
 ### Turning colour off (and on)
 
