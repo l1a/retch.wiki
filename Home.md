@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/l1a/retch/main/assets/brand/retch-banner-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/l1a/retch/main/assets/brand/retch-banner-light.svg" />
+    <img alt="retch" src="https://raw.githubusercontent.com/l1a/retch/main/assets/brand/retch-banner-dark.svg" width="520" />
+  </picture>
+</p>
+
 # retch
 
 **retch** is a fast, feature-rich system information fetcher written in Rust — a
