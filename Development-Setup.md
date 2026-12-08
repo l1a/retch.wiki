@@ -52,8 +52,9 @@ behind most of them are written up in `NOTES.md` §7 ("Hard-won lessons") in the
 | `just install-hooks` | Install git hooks (included in `just setup`) |
 | `just publish-check` | Verify packaging and dry-run publish for crates.io |
 | `just publish` | Run pre-flight checks (tag tarball, Windows release assets, `podman` + AUR SSH auth unless `SKIP_AUR=1`), then publish crates.io (`retch-sysinfo` + `retch-cli`), the AUR, the Homebrew tap, and the Scoop bucket; refuses unless `HEAD` is the tag and the tree is clean |
-| `just packaging-check` | Run all offline packaging guards (`render-check`, `aur-check`, `copr-check`, `brew-check`, `scoop-check`, `metadata-check`) |
+| `just packaging-check` | Run all offline packaging guards (`render-check`, `deb-check`, `aur-check`, `copr-check`, `brew-check`, `scoop-check`, `metadata-check`) |
 | `just render-check` | Verify `scripts/render_packaging.py` still renders and still refuses (offline; run by `just check`) |
+| `just deb-check` | Verify `scripts/build_deb.py`'s offline unit tests (offline; run by `just check`) |
 | `just aur-check` | Verify the AUR PKGBUILD is still a template recording no version (offline; run by `just check`) |
 | `just aur-render VERSION DIR` | Render the PKGBUILD + generate `.SRCINFO` for a released tag into DIR (needs podman) |
 | `just aur-srcinfo DIR` | Generate `.SRCINFO` beside a **rendered** PKGBUILD in DIR (needs podman) |
@@ -202,11 +203,10 @@ READMEs and these files for claims that are no longer right.
 
 ### Templates, not copies
 
-`packaging/aur/PKGBUILD`, `packaging/copr/retch.spec`, `packaging/homebrew/retch.rb`,
-and `packaging/scoop/retch.json` record **no released version**. Their version and
-checksums use `@VERSION@` and `@SHA256@` / `@SHA256_X86_64@` / `@SHA256_ARM64@` sentinels,
-filled in by `scripts/render_packaging.py` at publish time from the tag and the
-tarball/archive hashes it computes. `.SRCINFO` is not tracked; it is generated from the
+`packaging/aur/PKGBUILD`, `packaging/copr/retch.spec`, `packaging/deb/control.in`, `packaging/homebrew/retch.rb`,
+and `packaging/scoop/retch.json` (plus `packaging/winget/`) record **no released version**. Their version,
+checksums, and Debian build metadata use `@VERSION@`, `@SHA256*`, `@ARCH@`, `@INSTALLED_SIZE@`, and
+`@SHLIBS_DEPENDS@` sentinels filled in at publish/build time by `scripts/render_packaging.py`. `.SRCINFO` is not tracked; it is generated from the
 rendered PKGBUILD.
 
 This replaced in-repo copies that each recorded the version. They drifted (the PKGBUILD once
@@ -320,8 +320,8 @@ Other spec details, each commented in the spec itself:
   `-Cdebuginfo=2 -Cstrip=none` half lets rpm produce `-debuginfo` packages; the shipped binary
   is still an optimised, stripped release build. `%cargo_prep`/`%cargo_build` are not used,
   because they assume Fedora's offline, vendored workflow.
-- **Install paths** use `%{bash_completions_dir}`, `%{zsh_completions_dir}` and
-  `%{fish_completions_dir}`.
+- **Install paths** use `%{bash_completions_dir}`, `%{zsh_completions_dir}`,
+  `%{fish_completions_dir}`, and `%{nushell_completions_dir}` (with EL9 fallbacks defined at the top of `retch.spec` alongside `build_rustflags`).
 - **Optional runtime tools** are `Recommends` (light: `chafa`, `curl`, `iproute`, `dmidecode`)
   or `Suggests` (the desktop stack), never `Requires`, since a missing tool only makes a field
   absent. Establish package names with `dnf repoquery`, not memory.
@@ -333,7 +333,9 @@ Other spec details, each commented in the spec itself:
 
 | layer | proves | needs |
 |---|---|---|
-| `just render-check`, `aur-check`, `copr-check`, `brew-check`, `scoop-check` | the templates record no version, and the renderer still refuses bad input | nothing (pure Python) |
+| `just render-check`, `deb-check`, `aur-check`, `copr-check`, `brew-check`, `scoop-check`, `winget-check` | the templates record no version, and the renderer/DEB builder self-tests pass | nothing (pure Python) |
+| CI `rpm` & `rpm-fedora-selinux` jobs | distro-agnostic RPM (`--define 'dist %{nil}'`) builds on `almalinux:9`, passes `rpmlint`, installs on Fedora, and verifies `matchpathcon` SELinux labels | GitHub Actions |
+| CI `deb` job | `.deb` builds on `ubuntu:22.04`, passes `lintian`, installs with docs/man, and verifies `zsh` `$fpath` | GitHub Actions |
 | `just aur-publish` | the checksum matches the real tarball, and the rendered PKGBUILD/`.SRCINFO` pair agrees | network + podman |
 | CI `aur` job | the render for the last released tag is right, it builds with `makepkg`, and the packaged man page is right | GitHub Actions |
 | CI `copr` job | the SRPM builds from the PR's own source, plainly and under mock's environment | GitHub Actions |

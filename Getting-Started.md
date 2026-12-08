@@ -22,6 +22,23 @@ This installs the **binary only** — no man page and no shell completions. Gene
 completions with `retch --completions <shell>`, or use the `just` recipes under
 [From source](#from-source), which install all three.
 
+### Prebuilt `.rpm` and `.deb` packages (GitHub Releases)
+
+Prebuilt `.rpm` packages (AlmaLinux 9+, glibc 2.34+, `x86_64` and `aarch64`) and `.deb`
+packages (Ubuntu 22.04+, Debian 12+, glibc 2.35+, `amd64` and `arm64`) are attached to
+[GitHub Releases](https://github.com/l1a/retch/releases):
+
+```bash
+# Fedora, RHEL 9+, AlmaLinux, Rocky Linux
+sudo dnf install ./retch-<version>-1.<arch>.rpm
+
+# Debian 12+, Ubuntu 22.04+
+sudo apt install ./retch_<version>-1_<arch>.deb
+```
+
+Both packages install `/usr/bin/retch`, the manual page (`retch.1`), shell completions (bash,
+zsh, fish, nushell), hicolor icons, `README.md`, and licence/attribution metadata.
+
 ### On Arch Linux (AUR)
 
 ```bash
@@ -71,7 +88,8 @@ sudo dnf install retch
 ```
 
 COPR is Fedora's community build service, not an official Fedora repository. Builds are
-provided for Fedora 44 and 45 on `x86_64` and `aarch64`. The spec lives in
+provided for Fedora 44 and 45 on `x86_64` and `aarch64`, installing the binary, man page,
+bash/zsh/fish/nushell completions, hicolor icons, `README.md`, and `LICENSE`/`NOTICE`. The spec lives in
 `packaging/copr/retch.spec`; see [Development Setup](Development-Setup) for how it is built
 and what compromises it makes.
 
