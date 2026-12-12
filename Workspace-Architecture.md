@@ -13,13 +13,18 @@
 ├── docs/                 # Manual pages & documentation
 ├── assets/logos/         # Distro ASCII logo text files (loaded via include_str!)
 ├── src/                  # retch-cli source code
-│   ├── cli.rs            # Clap arguments and flags
-│   ├── config.rs         # TOML parsing & merge logic
-│   ├── display.rs        # Output formatting and rendering
-│   ├── fields.rs         # Field registry: single source of truth for fields + output strata
+│   ├── cli.rs            # Clap arguments, flags, and OutputFormat resolution
+│   ├── config.rs         # TOML parsing, merge logic, and unknown-key typo warnings
+│   ├── display.rs        # Buffered frame rendering (RenderedFrame), layout, and --sections
+│   ├── fields.rs         # Field registry: strata, sections, dynamic watch map, field warnings
+│   ├── json.rs           # Pretty JSON & compact NDJSON serialization (OrderedObject)
+│   ├── lib.rs            # Public API re-exports and hidden CLI internals
 │   ├── logo.rs           # Logo rendering (Kitty/iTerm2/Sixel/Chafa/ASCII)
+│   ├── markdown.rs       # Sanitized GitHub-Flavored Markdown table formatter
+│   ├── redact.rs         # Privacy redaction across terminal, Markdown, JSON, and NDJSON
 │   ├── theme.rs          # Theme definitions and color resolution
-│   └── main.rs           # Entry point and config creation
+│   ├── watch.rs          # --watch loop, cached ticks, and Mode 2026 / Kitty framing
+│   └── main.rs           # Entry point, warning emission, and config creation
 └── crates/
     └── sysinfo/          # retch-sysinfo subcrate (standalone library)
         ├── Cargo.toml
@@ -29,11 +34,16 @@
             ├── fetch.rs        # Parallel scoped-thread fetching pipeline + SystemInfo struct
             ├── gpu.rs          # GPU detection and naming (udev, amdgpu.ids, PCI IDs)
             ├── gpu_api.rs      # Vulkan, OpenGL and OpenCL versions (loaders opened at runtime)
+            ├── gpu_usage.rs    # Live GPU utilization & VRAM (sysfs/NVML, IOKit, Windows NVML)
+            ├── codec.rs        # Hardware video decode/encode codecs (VA-API, VideoToolbox, MFT)
             ├── display.rs      # Display detection and EDID parsing
             ├── network.rs      # Network interfaces, IP resolution, and Wi-Fi
             ├── audio.rs        # Audio server and device detection
             ├── bluetooth.rs    # Bluetooth controller state and connected devices
             ├── battery.rs      # Cross-platform battery implementation
+            ├── power.rs        # Active OS power profile (ACPI/EPP, macOS Low Power, Windows scheme)
+            ├── security.rs     # OS security posture (Secure Boot, SELinux/AppArmor, LUKS, SIP/FileVault, HVCI/BitLocker)
+            ├── virtualization.rs # Hypervisors, VMs, WSL, containers, and Flatpak sandboxes
             ├── camera.rs       # Camera and webcam detection
             ├── disk.rs         # Physical disk model, size, and type detection
             ├── btrfs.rs        # Btrfs label, subvolume and space allocation (Linux)
@@ -77,7 +87,9 @@ The main binary command-line interface. It handles terminal detection, configura
 
 Layout and logo geometry live in two places, and both are deliberately structured as pure functions so they can be tested without a terminal:
 
-- **`src/display.rs`** — `plan_layout()` decides side-by-side vs. stacked and returns two *separate* numbers: `text_column_width` (the wrap width for field lines beside the logo, clamped to 45–65) and `logo_column` (`terminal width − logo width`, i.e. flush against the right margin). Collapsing them into one value is what made the logo drift inward before v0.9.2. `compose_side_by_side_row()` builds a single rendered row from an info line, a logo line and the logo column. It is a free function rather than inline code in the render loop for a specific reason: `display()` previously carried a local `visible_len` closure that **shadowed** the module-level function of the same name, so the layout silently used an older character-counting implementation while the module function — and its unit tests — measured columns. A free function cannot be shadowed by a local binding in another function's body.
+- **`src/display.rs`** — `plan_layout()` decides side-by-side vs. stacked and returns two *separate* numbers: `text_column_width` (the wrap width for field lines beside the logo, clamped to 45–65) and `logo_column` (`terminal width − logo width`, i.e. flush against the right margin). `render_frame()` builds a complete buffered `RenderedFrame` (`bytes`, `is_graphical`, `is_kitty`) via `std::io::Write` without touching stdout prematurely, emits `--sections` dividers when non-empty over a contiguous `CANONICAL_DISPLAY_ORDER` (`wifi`/`bluetooth` grouped in `Network`), and passes the buffer once to stdout or `watch::format_tty_watch_frame`. `compose_side_by_side_row()` builds a single rendered row from an info line, a logo line and the logo column as a free module-level function so no local binding in another function's body can shadow `visible_len`.
+- **`src/markdown.rs` & `src/json.rs`** — `format_markdown()` renders sanitized GitHub-Flavored Markdown bug-report tables (escaping `\` and `|`, stripping SGR/controls, skipping `colors`, supporting `--private` and `--sections`). `format_json()` and `format_json_compact()` share `OrderedObject` entry assembly to keep pretty JSON and NDJSON (`--format jsonl` / `--watch --json`) key ordering identical.
+- **`src/watch.rs`** — `run_watch` defers entering the alternate screen until the first rendered frame completes (preventing initial probe blank flashes), wraps TTY updates in DEC Mode 2026 (`\x1b[?2026h`…`\x1b[?2026l`) with line-tail clears (`\x1b[K` / `\x1b[J`) on text frames and Kitty placement deletion (`\x1b_Ga=d,d=A\x1b\\`) on graphical frames, while `main.rs` caches static hardware descriptors and `weather`/`public-ip` across ticks (`dynamic_fields_subset` / `merge_dynamic_fields`).
 - **`src/logo.rs`** — `fit_logo_cells()` is the single source of truth for a graphical logo's cell footprint. The same result feeds the protocol escape (Kitty `c=`/`r=`, iTerm2 `width=`/`height=`, the Sixel resize target) *and* `plan_layout`, so the reserved area and the drawn area cannot disagree. It rounds up at both the pixel and the cell step, so the reservation is never smaller than the image actually drawn. For Zellij 0.45+ and `zellij terminal` 0.46+ (which sets `TERM=xterm-256color` in pane PTYs and advertises Kitty graphics over internal IPC), `supports_kitty()` probes `/dev/tty` once via a non-displaying Kitty query (`a=q`) paired with Primary DA1 (`\x1b[c`), draining through `\x1b[?...c`, and uploads PNG logos in 4096-byte `m=1`/`m=0` chunks with `q=2` (`C=1` in side-by-side mode).
 
 `visible_len()` measures **terminal columns**, not characters, via the `unicode-width` crate (a direct dependency of `retch-cli` with no transitive dependencies of its own). Every layout number in `display.rs` is denominated in columns, so a double-width glyph in a field value — a CJK track title from `media`/`player`, for instance — must count as two.
