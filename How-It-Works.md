@@ -17,7 +17,7 @@ weather, hardware temperatures, window manager) start on their own threads befor
 `sys-init` when they borrow nothing from `sys`, then join after the concurrent scope.
 This is the difference between `retch`'s tens-of-milliseconds standard-mode runtime and
 multi-second runtimes if each probe ran one after another. The fetch orchestration
-lives in `crates/sysinfo/src/fetch.rs`. `temp` and `wm` used to run serially after the
+lives in `crates/sysinfo/src/fetch/`. `temp` and `wm` used to run serially after the
 scope waited for weather (~24 ms on Linux); since v0.20.27 they start with weather and
 overlap it.
 

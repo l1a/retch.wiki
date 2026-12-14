@@ -178,7 +178,7 @@ retch --completions zsh > ~/.local/share/zsh/site-functions/_retch
 retch --completions fish > ~/.config/fish/completions/retch.fish
 ```
 
-Also supported: `elvish`, `nushell`, `power-shell`.
+Also supported: `elvish`, `nushell`, `powershell` (alias `power-shell`).
 
 ## Documentation
 
