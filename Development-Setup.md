@@ -51,7 +51,7 @@ behind most of them are written up in `NOTES.md` §7 ("Hard-won lessons") in the
 | `just standard-check` | Verify the vendored install helpers still meet the shared cross-repo standard, and refuse an `@` inside a shebang recipe |
 | `just install-hooks` | Install git hooks (included in `just setup`) |
 | `just publish-check` | Verify packaging and dry-run publish for crates.io |
-| `just publish` | Run pre-flight checks (tag tarball, Windows release assets, `podman` + AUR SSH auth unless `SKIP_AUR=1`), then publish crates.io (`retch-sysinfo` + `retch-cli`), the AUR, the Homebrew tap, and the Scoop bucket; refuses unless `HEAD` is the tag and the tree is clean |
+| `just publish` | Run pre-flight checks (tag tarball, Windows release assets, `podman` + AUR SSH auth unless `SKIP_AUR=1`), then publish crates.io (`retch-cli`), the AUR, the Homebrew tap, and the Scoop bucket; refuses unless `HEAD` is the tag and the tree is clean |
 | `just packaging-check` | Run all offline packaging guards (`render-check`, `deb-check`, `aur-check`, `copr-check`, `brew-check`, `scoop-check`, `metadata-check`) |
 | `just render-check` | Verify `scripts/render_packaging.py` still renders and still refuses (offline; run by `just check`) |
 | `just deb-check` | Verify `scripts/build_deb.py`'s offline unit tests (offline; run by `just check`) |
@@ -77,9 +77,7 @@ behind most of them are written up in `NOTES.md` §7 ("Hard-won lessons") in the
 | `just merge-pr` | Squash-merge, switch to `main`, regenerate `WIP.md`'s state block — see below |
 | `just prune-branches` | Prune remote branches already merged into `main`, plus local `[gone]` branches |
 
-Test and lint with `--workspace` (`cargo test --workspace`): the root `Cargo.toml` is both the
-`retch-cli` package and the workspace root, so a bare `cargo test` skips `crates/sysinfo`, where
-most of the probing code lives.
+`retch-sysinfo` lives in its own repository ([`l1a/retch-sysinfo`](https://github.com/l1a/retch-sysinfo)) and is consumed from crates.io, so `just test` and `cargo test` run `retch-cli`'s full test suite directly.
 
 ## Opening and merging a pull request
 
@@ -100,7 +98,7 @@ open PR. It checks, in order:
 3. `NOTES.md` has a `## Current State (v<version>)` header for that version;
 4. the regenerated man page matches the committed `docs/retch.1`;
 5. `Cargo.lock` is committed;
-6. `just check` and `cargo test --workspace` pass;
+6. `just check` and `just test` pass;
 7. `cargo audit` (advisory only; it never blocks);
 8. a manual checklist you confirm: README, NOTES.md, the wiki, and `docs/retch.md` if flags
    changed. A non-interactive caller answers it with `PR_CONFIRM=y`, which is the same

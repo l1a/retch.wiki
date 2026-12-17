@@ -55,11 +55,11 @@ TOML config engine with CLI/config merge logic.
 | Page | What it covers |
 |------|---------------|
 | [[Getting Started]] | Install, quick start, shell completions |
-| [[How It Works]] | Concurrent fetch pipeline, output-mode strata, workspace layout |
+| [[How It Works]] | Concurrent fetch pipeline, output-mode strata, crate split |
 | [[Configuration and Theming]] | Config file, all `config.toml` keys, themes |
 | [[Troubleshooting]] | Common problems and fixes |
 | [[Compared to fastfetch and neofetch]] | Where retch and fastfetch differ, and real-hardware benchmarks |
-| [[Workspace Architecture]] | Cargo workspace / crate layout in depth |
+| [[Workspace Architecture]] | Crate separation (`l1a/retch` + `l1a/retch-sysinfo`) and module layout |
 | [[Development Setup]] | Building, testing, benchmarking, the Pre-PR gate |
 
 Also see the [Continuous Performance Benchmarks](https://l1a.github.io/retch/dev/bench/)

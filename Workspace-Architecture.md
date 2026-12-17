@@ -1,94 +1,39 @@
 # Workspace Architecture
 
-`retch` is structured as a Cargo workspace to keep the codebase modular, clean, and reusable.
+`retch` (`retch-cli`) is a single-crate binary repository that consumes the standalone [`l1a/retch-sysinfo`](https://github.com/l1a/retch-sysinfo) library crate from crates.io for all cross-platform hardware detection, system probing, and live telemetry.
 
 ## Repository Layout
 
 ```
 .
-├── Cargo.toml            # Root workspace config
+├── Cargo.toml            # retch-cli package manifest (depends on retch-sysinfo from crates.io)
 ├── Cargo.lock
 ├── Justfile              # Command runner scripts
 ├── README.md
 ├── docs/                 # Manual pages, tldr source, and json-schema.json (Draft 2020-12)
 ├── assets/logos/         # Distro ASCII logo text files (loaded via include_str!)
-├── src/                  # retch-cli source code
-│   ├── cli.rs            # Clap arguments, flags, typed enums, and OutputFormat resolution
-│   ├── config.rs         # TOML parsing, merge logic, and unknown-key typo warnings
-│   ├── display/          # Buffered frame rendering (RenderedFrame), layout, colorization, and --sections
-│   ├── fields.rs         # Field registry (79 keys): strata, sections, live watch presets, field warnings
-│   ├── introspect.rs     # --print-config / --check-config diagnostics & validation
-│   ├── json.rs           # Pretty JSON & compact NDJSON serialization (OrderedObject)
-│   ├── lib.rs            # Public API re-exports and hidden CLI internals
-│   ├── logo/             # Logo rendering (Kitty/iTerm2/Sixel/Chafa/ASCII) and external XDG discovery
-│   ├── markdown.rs       # Sanitized GitHub-Flavored Markdown table formatter
-│   ├── raw.rs            # Bare unstyled line-per-value output (--raw / --format raw)
-│   ├── redact.rs         # Privacy redaction across terminal, Markdown, JSON, and NDJSON
-│   ├── theme.rs          # Theme definitions and color resolution
-│   ├── watch.rs          # --watch loop, cross-tick baselines, sparklines, scrolling, keys, Mode 2026 framing
-│   └── main.rs           # Entry point, warning emission, and config creation
-└── crates/
-    └── sysinfo/          # retch-sysinfo subcrate (0.3.2 standalone library)
-        ├── Cargo.toml
-        ├── build.rs        # Propagates macOS framework link directives to final linker
-        └── src/
-            ├── lib.rs          # Curated API: 8 pub mods, 4 #[doc(hidden)] pub mods, pub(crate) internals
-            ├── fetch/          # Parallel scoped-thread pipeline, SystemInfo, CollectOptions, CollectState
-            ├── http.rs         # Shared IPv4-first plain HTTP/1.1 client with curl fallback
-            ├── gpu.rs          # GPU detection and naming (udev, amdgpu.ids, PCI IDs)
-            ├── gpu_api.rs      # Vulkan, OpenGL and OpenCL versions (loaders opened at runtime)
-            ├── gpu_usage.rs    # Live GPU utilization & VRAM (sysfs/NVML, IOKit, Windows NVML)
-            ├── live/           # Feature-gated numeric live telemetry & process engine (incl. LiveMask::NPU)
-            ├── npu.rs          # Native NPU detection (Linux accel, macOS H11ANEIn, Windows SetupAPI)
-            ├── npu_usage.rs    # Live NPU utilization (macOS IOReport RTBuddy(ANE), Linux intel_vpu/amdxdna)
-            ├── codec.rs        # Hardware video decode/encode codecs (VA-API, VideoToolbox, MFT)
-            ├── display.rs      # Display detection and EDID parsing
-            ├── network.rs      # Network interfaces, IP resolution, and Wi-Fi
-            ├── audio.rs        # Audio server and device detection
-            ├── bluetooth.rs    # Bluetooth controller state and connected devices
-            ├── battery.rs      # Cross-platform battery implementation
-            ├── power.rs        # Active OS power profile (ACPI/EPP, macOS Low Power, Windows scheme)
-            ├── security.rs     # OS security posture (Secure Boot, SELinux/AppArmor, LUKS, SIP/FileVault, HVCI/BitLocker)
-            ├── virtualization.rs # Hypervisors, VMs, WSL, containers, and Flatpak sandboxes
-            ├── camera.rs       # Camera and webcam detection
-            ├── disk.rs         # Physical disk model, size, and type detection
-            ├── btrfs.rs        # Btrfs label, subvolume and space allocation (Linux)
-            ├── zfs.rs          # ZFS pool allocation and health via `zpool list`
-            ├── gamepad.rs      # Gamepad and joystick controller detection
-            ├── input.rs        # Keyboard and pointing-device detection
-            ├── io.rs           # Disk and network I/O throughput sampling
-            ├── media.rs        # Active media player and currently playing track detection
-            ├── memory.rs       # Physical RAM slot detection (type, speed, capacity)
-            ├── packages.rs     # Installed package count detection
-            ├── weather.rs      # Weather via wttr.in using http.rs (typed WeatherUnit with serde aliases)
-            ├── proc_tree.rs    # Linux (/proc, incl. native top) & macOS (libproc): procs, audio, ancestors
-            ├── motherboard.rs  # Motherboard / system model detection
-            ├── bios.rs         # BIOS / firmware version detection
-            ├── shell.rs        # Shell detection and version querying
-            ├── wm.rs           # Window manager detection via /proc scan
-            ├── theme.rs        # UI theme, icon, cursor, and font detection
-            ├── terminal.rs     # Terminal emulator detection, font config, and size
-            ├── timing.rs       # RETCH_TIMING: per-probe start offset and duration on stderr
-            ├── macos_ffi.rs    # macOS native framework FFI (CF, IOKit, CoreAudio, CG, CoreWLAN, ObjC, libproc)
-            ├── win_reg.rs      # Windows registry helpers (shared, Windows-only)
-            ├── win_setupapi.rs # Windows SetupAPI device enumeration (shared, Windows-only)
-            ├── win_users.rs    # Windows logged-in user count via the WTS API (Windows-only)
-            └── win_iftable.rs  # Windows GetIfTable2 interface enumeration (shared, Windows-only)
+└── src/                  # retch-cli source code
+    ├── cli.rs            # Clap arguments, flags, typed enums, and OutputFormat resolution
+    ├── config.rs         # TOML parsing, merge logic, and unknown-key typo warnings
+    ├── display/          # Buffered frame rendering (RenderedFrame), layout, colorization, and --sections
+    ├── fields.rs         # Field registry (79 keys): strata, sections, live watch presets, field warnings
+    ├── introspect.rs     # --print-config / --check-config diagnostics & validation
+    ├── json.rs           # Pretty JSON & compact NDJSON serialization (OrderedObject)
+    ├── lib.rs            # Public API re-exports and hidden CLI internals
+    ├── logo/             # Logo rendering (Kitty/iTerm2/Sixel/Chafa/ASCII) and external XDG discovery
+    ├── markdown.rs       # Sanitized GitHub-Flavored Markdown table formatter
+    ├── raw.rs            # Bare unstyled line-per-value output (--raw / --format raw)
+    ├── redact.rs         # Privacy redaction across terminal, Markdown, JSON, and NDJSON
+    ├── theme.rs          # Theme definitions and color resolution
+    ├── watch.rs          # --watch loop, cross-tick baselines, sparklines, scrolling, keys, Mode 2026 framing
+    └── main.rs           # Entry point, warning emission, and config creation
 ```
 
-## Cargo Workspace
+## Crate Separation
 
-The root `Cargo.toml` specifies the workspace members:
+`retch-sysinfo` was extracted from `crates/sysinfo` into its own repository, [`l1a/retch-sysinfo`](https://github.com/l1a/retch-sysinfo), with full git history preserved. This lets `retch` and [`tach`](https://github.com/l1a/tach) consume and upgrade `retch-sysinfo` independently from crates.io without rebuilding or re-releasing `retch` for library-only changes.
 
-```toml
-[workspace]
-members = [
-    ".",
-    "crates/sysinfo",
-]
-```
-
-### 1. `retch-cli` (Root Package)
+### 1. `retch-cli` (`l1a/retch`)
 The main binary command-line interface. It handles terminal detection, configuration parsing, logo rendering, and output formatting. All system information fetching and hardware detection logic lives in `retch-sysinfo`.
 
 Layout and logo geometry live in two places, and both are deliberately structured as pure functions so they can be tested without a terminal:
@@ -102,7 +47,7 @@ Layout and logo geometry live in two places, and both are deliberately structure
 
 The set of displayable fields — and which output mode (`--short`, standard, `--long`, `--full`) each one appears in — is defined once in `src/fields.rs` as a `FIELDS` table keyed by canonical field name and least-verbose `Mode`. The collection allow-list (`main.rs`), the display allow-list (`src/display/`), and the commented `fields = [...]` block in the generated config (`main.rs` / `config.rs`) all derive from it via `fields::fields_for(mode)` and `fields::config_fields_block()`, so they can no longer drift apart. A guardrail test additionally asserts every field is documented in `README.md` and the man page.
 
-### 2. `crates/sysinfo` (`retch-sysinfo` `0.3.2`)
+### 2. `retch-sysinfo` (Standalone Library `0.3.8` — [`l1a/retch-sysinfo`](https://github.com/l1a/retch-sysinfo))
 The core system information library (kept on `0.x` as `retch-cli` prepares for `v1.0.0`). Public structs and enums carry `#[non_exhaustive]`; the public surface is curated to 8 `pub mod`s (`battery`, `fetch`, `gpu`, `gpu_api`, `live`, `media`, `network`, `weather`), 4 `#[doc(hidden)] pub mod`s (`audio`, `camera`, `display`, `gamepad`), and `pub(crate)` internal modules with target-OS + `test` `#[cfg]` guards, plus root re-exports (`CollectOptions::new()` + builders, `SystemInfo: Default`, `NetworkInterface::new()` + `Default`, serde-enabled `WeatherUnit` with `c`/`f` aliases and `as_str()`). Cargo features `default = ["packages", "live"]`: `packages` gates optional `rusqlite` RPM SQLite counting so live-telemetry consumers can build pure Rust via `default-features = false, features = ["live"]`. All hardware detection and slow external queries live here, executed concurrently using `std::thread::scope`. Each subsystem is isolated in its own module.
 
 - **`fetch/`**: Parallel fetching pipeline (`fetch/mod.rs`, `cpu.rs`, `system.rs`, `time.rs`). Probes that borrow nothing from `sys` (GPU, packages, public IP, weather, `temp`, `wm`, `audio`, `gpu-apis`, …) start on their own threads before `sys-init` and are joined after the concurrent scope, so they overlap it rather than following it. Scoped threads still handle probes that borrow `sys`. Collects results into `SystemInfo` (and carries cross-tick baselines via `CollectState` / `SystemInfo::collect_with_state`). Exposes `CollectOptions` to decouple collection from the CLI argument parser, making the library usable without `clap`. **Ask `sysinfo` only for what a selected field actually reads.** `CollectOptions::fields` gates the probes, and since v0.13.2 it gates the `RefreshKind` handed to `System::new_with_specifics` as well, via `cpu_refresh_kind()`. This is not micro-optimisation: on Windows `CpuRefreshKind`'s `frequency` flag is what makes `sysinfo` reach for performance counters, whose first touch in a process costs ~180–195 ms, and `--short` displays no frequency. Requesting it unconditionally cost every mode that ~195 ms; requesting it only for `cpu-freq` took `new_with_specifics` to 0.5 ms and `--short` from 239 ms to 51 ms. The `Cpu` field itself needs neither flag — brand and core count come from the *static* CPU list, which `with_cpu` populates whatever refresh kind it is given. `System::load_average()` is gated the same way and skipped entirely on Windows, where `sysinfo` synthesises it from a counter sampled every 5 *seconds* into a process-local static seeded at zero, so a one-shot fetcher can only ever read `0.00`. Windows `cpu-usage` subtracts retch's own (and child-process) CPU via an anonymous Job Object. Since v0.20.38 `combine_own_cpu_ticks` uses the job clock alone once a job reading exists: `max(GetProcessTimes, job)` at each snapshot is not `max` of the two deltas, and mixing the process-lifetime clock with job accounting that starts at `AssignProcessToJobObject` dropped child CPU from the later sample.

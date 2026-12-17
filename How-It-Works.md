@@ -17,7 +17,7 @@ weather, hardware temperatures, window manager) start on their own threads befor
 `sys-init` when they borrow nothing from `sys`, then join after the concurrent scope.
 This is the difference between `retch`'s tens-of-milliseconds standard-mode runtime and
 multi-second runtimes if each probe ran one after another. The fetch orchestration
-lives in `crates/sysinfo/src/fetch/`. `temp` and `wm` used to run serially after the
+lives in `retch-sysinfo`'s `src/fetch/` module (in [`l1a/retch-sysinfo`](https://github.com/l1a/retch-sysinfo)). `temp` and `wm` used to run serially after the
 scope waited for weather (~24 ms on Linux); since v0.20.27 they start with weather and
 overlap it.
 
@@ -97,17 +97,16 @@ or deep diagnostics. Adds:
 - FUSE mounts — disk detection re-enables `statvfs` for `fuse.*` entries, skipped in
   every other mode to avoid 600ms+ hangs from cryfs/EncFS vaults
 
-## Workspace layout
+## Crate split
 
-`retch` is a Cargo workspace split into a library and a CLI binary:
+`retch` (`retch-cli`) consumes the standalone [`l1a/retch-sysinfo`](https://github.com/l1a/retch-sysinfo) library crate from crates.io:
 
-| Crate | Path | Description |
+| Crate | Repository | Description |
 |---|---|---|
-| `retch-sysinfo` | `crates/sysinfo` | System info library — all `detect_*` logic, `SystemInfo`, `CollectOptions`, GPU, battery. No dependency on `clap` or the CLI. |
-| `retch-cli` | `.` | CLI binary — display logic, configuration, logo rendering |
+| `retch-sysinfo` | [`l1a/retch-sysinfo`](https://github.com/l1a/retch-sysinfo) | System info and live telemetry library — all `detect_*` logic, `SystemInfo`, `CollectOptions`, GPU, battery, and `live`. No dependency on `clap` or the CLI. |
+| `retch-cli` | [`l1a/retch`](https://github.com/l1a/retch) | CLI binary — display logic, configuration, logo rendering |
 
-`retch-sysinfo` can be used independently as a cross-platform system-information
-library outside of `retch` itself.
+`retch-sysinfo` is developed and released independently so downstream consumers (such as `tach`) can upgrade without rebuilding or re-releasing `retch`.
 
 ## Logo rendering
 
